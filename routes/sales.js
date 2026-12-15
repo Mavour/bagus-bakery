@@ -23,7 +23,7 @@ function normalizeItems(items) {
     const qty = Number(item.qty);
     const pricePerBox = Number(item.price_per_box);
     if (!productName) throw Object.assign(new Error('Nama produk pada item wajib diisi'), { status: 400 });
-    if (!Number.isFinite(qty) || qty <= 0) throw Object.assign(new Error('Jumlah kotak harus lebih dari 0'), { status: 400 });
+    if (!Number.isSafeInteger(qty) || qty <= 0) throw Object.assign(new Error('Jumlah kotak harus lebih dari 0'), { status: 400 });
     if (!Number.isFinite(pricePerBox) || pricePerBox < 0) throw Object.assign(new Error('Harga per kotak tidak valid'), { status: 400 });
     return {
       product_name: productName,
@@ -34,11 +34,11 @@ function normalizeItems(items) {
 }
 
 function normalizeSaleDate(value) {
-  if (!value) return new Date().toISOString().slice(0, 10) + ' 00:00:00';
+  if (!value) return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Makassar' }).format(new Date()) + ' 00:00:00';
   const raw = String(value).trim();
   const dateOnly = raw.slice(0, 10);
   const date = new Date(dateOnly);
-  if (Number.isNaN(date.getTime())) {
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateOnly) {
     throw Object.assign(new Error('Tanggal transaksi tidak valid'), { status: 400 });
   }
   return `${dateOnly} 00:00:00`;
@@ -50,10 +50,14 @@ function validateSale(body) {
   const status = body.status === 'paid' ? 'paid' : 'unpaid';
   const items = normalizeItems(body.items);
   const createdAt = normalizeSaleDate(body.created_at);
+  const due = body.due_date ? normalizeSaleDate(body.due_date).slice(0, 10) : null;
+  if (due && due < createdAt.slice(0, 10)) throw Object.assign(new Error('Jatuh tempo tidak boleh sebelum tanggal transaksi'), { status: 400 });
   const totalAmount = items.reduce((sum, item) => sum + item.qty * item.price_per_box, 0);
+  if (!Number.isSafeInteger(totalAmount) || totalAmount <= 0) throw Object.assign(new Error('Total penjualan harus lebih dari Rp0'), { status: 400 });
   if (!buyerName) throw Object.assign(new Error('Nama pembeli wajib diisi'), { status: 400 });
   return {
     buyer_name: buyerName,
+    due_date: due,
     category,
     items,
     total_amount: totalAmount,
@@ -66,8 +70,8 @@ function validateSale(body) {
 
 router.get('/', (req, res) => {
   const status = req.query.status === 'paid' || req.query.status === 'unpaid' ? req.query.status : null;
-  const limit = Math.min(Number(req.query.limit || 100), 500);
-  const rows = db.prepare(`${saleSelect} ORDER BY datetime(created_at) DESC LIMIT ?`).all(limit)
+  const limit = req.query.limit === 'all' ? -1 : Math.min(Number(req.query.limit || 100), 500);
+  const rows = db.prepare(`${saleSelect} ORDER BY datetime(created_at) DESC, id DESC LIMIT ?`).all(limit)
     .map(serializeSale)
     .filter((sale) => !status || sale.status === status);
   res.json(rows);
@@ -78,8 +82,8 @@ router.post('/', (req, res, next) => {
     const sale = validateSale(req.body);
     const createSale = db.transaction(() => {
       const info = db.prepare(`
-        INSERT INTO sales (buyer_name, items, total_amount, category, status, notes, paid_at, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO sales (buyer_name, items, total_amount, category, status, notes, paid_at, created_at, due_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         sale.buyer_name,
         JSON.stringify(sale.items),
@@ -88,7 +92,8 @@ router.post('/', (req, res, next) => {
         sale.status,
         sale.notes || null,
         sale.paid_at,
-        sale.created_at
+        sale.created_at,
+        sale.due_date
       );
       if (sale.status === 'paid') {
         db.prepare('INSERT INTO sale_payments (sale_id, amount, paid_at) VALUES (?, ?, ?)')
@@ -109,7 +114,7 @@ router.put('/:id', (req, res, next) => {
     const existing = db.prepare('SELECT * FROM sales WHERE id = ?').get(req.params.id);
     if (!existing) throw Object.assign(new Error('Transaksi tidak ditemukan'), { status: 404 });
 
-    const sale = validateSale(req.body);
+    const sale = validateSale({ due_date: existing.due_date, ...req.body });
     const paidAmount = db.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM sale_payments WHERE sale_id = ?')
       .get(req.params.id).total;
     if (sale.total_amount < paidAmount) {
@@ -128,7 +133,7 @@ router.put('/:id', (req, res, next) => {
         : null;
       db.prepare(`
         UPDATE sales
-        SET buyer_name = ?, items = ?, total_amount = ?, category = ?, status = ?, notes = ?, paid_at = ?, created_at = ?
+        SET buyer_name = ?, items = ?, total_amount = ?, category = ?, status = ?, notes = ?, paid_at = ?, created_at = ?, due_date = ?
         WHERE id = ?
       `).run(
         sale.buyer_name,
@@ -139,6 +144,7 @@ router.put('/:id', (req, res, next) => {
         sale.notes || null,
         paidAt,
         sale.created_at,
+        sale.due_date,
         req.params.id
       );
     });
@@ -155,9 +161,9 @@ router.patch('/:id/pay', (req, res, next) => {
     if (!sale) throw Object.assign(new Error('Transaksi tidak ditemukan'), { status: 404 });
 
     const remaining = sale.total_amount - sale.paid_amount;
-    const amount = req.body.amount == null ? remaining : Number(req.body.amount);
-    const paidAt = normalizeSaleDate(req.body.paid_at || new Date().toISOString().slice(0, 10));
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const amount = req.body?.amount == null ? remaining : Number(req.body.amount);
+    const paidAt = normalizeSaleDate(req.body?.paid_at);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
       throw Object.assign(new Error('Nominal pembayaran harus lebih dari 0'), { status: 400 });
     }
     if (amount > remaining) {

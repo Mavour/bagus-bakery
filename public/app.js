@@ -1,13 +1,15 @@
 const app = document.getElementById('app');
 const bottomNav = document.getElementById('bottom-nav');
-const sidebarNav = document.getElementById('sidebar-nav');
+const topNav = document.getElementById('top-nav');
+const moreNav = document.getElementById('more-nav');
+moreNav.addEventListener('click', () => moreNav.hidePopover());
 const modalBackdrop = document.getElementById('modal-backdrop');
 const modalTitle = document.getElementById('modal-title');
 const modalBody = document.getElementById('modal-body');
 const modalClose = document.getElementById('modal-close');
 const toastWrap = document.getElementById('toast-wrap');
 
-const defaultNavLabels = ['Dashboard', 'Tagihan', 'Belanja', 'Kas', 'Kalkulator', 'Laporan'];
+const defaultNavLabels = ['Dashboard', 'Tagihan', 'Belanja', 'Kas', 'Kalkulator', 'Laporan', 'Stok', 'Cadangan'];
 const icons = {
   home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-8.5Z"/></svg>',
   bill: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2V3Zm3 5h7M10 12h7M10 16h4"/></svg>',
@@ -16,13 +18,33 @@ const icons = {
   calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm3 4h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></svg>',
   report: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5M5 19h14M9 16v-5M13 16V8M17 16v-8"/></svg>'
 };
+
+function buttonIcon(path) {
+  return `<svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+}
+
+const actions = {
+  add: buttonIcon('M12 5v14M5 12h14'),
+  edit: buttonIcon('m15 5 4 4M4 20l4.5-1L21 6.5 17.5 3 5 15.5 4 20Z'),
+  remove: buttonIcon('M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'),
+  save: buttonIcon('m4 12 5 5L20 6'),
+  print: buttonIcon('M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1'),
+  incoming: buttonIcon('M18 6 6 18M6 7v11h11'),
+  outgoing: buttonIcon('M6 18 18 6M7 6h11v11'),
+  adjust: buttonIcon('M4 7h5m4 0h7M4 17h9m4 0h3M9 4v6h4V4zM13 14v6h4v-6z'),
+  previous: buttonIcon('m15 6-6 6 6 6'),
+  next: buttonIcon('m9 6 6 6-6 6')
+};
+
 const navItems = [
   { hash: '#dashboard', icon: icons.home },
   { hash: '#tagihan', icon: icons.bill },
   { hash: '#belanja', icon: icons.expense },
   { hash: '#kas', icon: icons.cash },
   { hash: '#kalkulator', icon: icons.calc },
-  { hash: '#laporan', icon: icons.report }
+  { hash: '#laporan', icon: icons.report },
+  { hash: '#stok', icon: buttonIcon('M3 7 12 2l9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5') },
+  { hash: '#cadangan', icon: buttonIcon('M4 6c0-5 16-5 16 0s-16 5-16 0v12c0 5 16 5 16 0V6M4 12c0 5 16 5 16 0') }
 ];
 
 const state = {
@@ -82,12 +104,6 @@ function monthKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function daysBetween(value) {
-  const then = new Date(value);
-  const now = new Date();
-  return Math.max(0, Math.floor((now - then) / 86400000));
-}
-
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -122,6 +138,7 @@ function openModal(title, content) {
   modalTitle.textContent = title;
   modalBody.innerHTML = content;
   modalBackdrop.hidden = false;
+  modalBody.parentElement.scrollTop = 0;
 }
 
 function closeModal() {
@@ -144,14 +161,23 @@ function renderShell() {
     const active = current === item.hash ? 'active' : '';
     const label = state.navLabels[index] || defaultNavLabels[index];
     return `
-      <a href="${item.hash}" class="${active}" aria-label="${escapeHtml(label)}">
+      <a href="${item.hash}" class="${active}" ${active ? 'aria-current="page"' : ''} aria-label="${escapeHtml(label)}">
         <span class="nav-icon">${item.icon}</span>
         <span>${escapeHtml(label)}</span>
       </a>
     `;
-  }).join('');
-  bottomNav.innerHTML = links;
-  sidebarNav.innerHTML = links;
+  });
+  topNav.innerHTML = links.join('');
+  moreNav.innerHTML = links.slice(4).join('');
+  const moreActive = navItems.slice(4).some(item => item.hash === current);
+  bottomNav.innerHTML = links.slice(0, 4).join('') + `
+    <button type="button" class="${moreActive ? 'active' : ''}" popovertarget="more-nav">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h.1M12 12h.1M20 12h.1" stroke-width="4"/></svg></span>
+      <span>Lainnya</span>
+    </button>`;
+  document.getElementById('mobile-date').textContent = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric', month: 'short', year: 'numeric'
+  });
 }
 
 function renderLoading(title = 'Memuat data') {
@@ -184,9 +210,9 @@ function createChart(id, canvasId, config) {
 async function refreshCommon() {
   const [products, sales, expenses, cash, calculations, settings] = await Promise.all([
     api('/api/products'),
-    api('/api/sales?limit=500'),
-    api('/api/expenses?limit=500'),
-    api('/api/cash?limit=500'),
+    api('/api/sales?limit=all'),
+    api('/api/expenses?limit=all'),
+    api('/api/cash?limit=all'),
     api('/api/calculations'),
     api('/api/settings')
   ]);
@@ -198,7 +224,7 @@ async function refreshCommon() {
   state.settings = settings;
   try {
     const parsed = JSON.parse(settings.nav_labels || 'null');
-    state.navLabels = Array.isArray(parsed) && parsed.length === navItems.length ? parsed : [...defaultNavLabels];
+    state.navLabels = Array.isArray(parsed) && [6, defaultNavLabels.length].includes(parsed.length) ? parsed : [...defaultNavLabels];
   } catch (_error) {
     state.navLabels = [...defaultNavLabels];
   }
@@ -238,63 +264,79 @@ function weeklyRevenue() {
 function renderDashboard() {
   const stats = dashboardStats();
   const recentSales = state.sales.slice(0, 5);
+  const revenue = formatCurrency(stats.todayRevenue);
   app.innerHTML = `
-    <h1 class="page-title">Dashboard</h1>
-    <p class="page-subtitle">Ringkasan penjualan, bon, dan transaksi terbaru.</p>
-
-    <div class="grid stats-grid">
-      ${statCard('Penjualan hari ini', formatCurrency(stats.todayRevenue))}
-      ${statCard('Penjualan bulan ini', formatCurrency(stats.monthRevenue))}
-      ${statCard('Persediaan masuk', formatCurrency(stats.monthExpensesTotal), stats.monthExpensesTotal > 0)}
-      ${statCard('Transaksi hari ini', `${stats.todayTransactions}`)}
-      ${statCard('Bon belum dibayar', formatCurrency(stats.unpaidTotal), stats.unpaidTotal > 0)}
+    <header class="dash-heading">
+      <div>
+        <h1 class="page-title">Dashboard</h1>
+        <span class="today"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></span>${new Date().toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'short', year:'numeric'})}</span>
+      </div>
+      <button class="btn" type="button" data-action="new-sale">${actions.add} Catat Penjualan Baru</button>
+    </header>
+    <div class="overview">
+      <section class="daily-sales">
+        <p>Penjualan hari ini</p>
+        <strong class="${revenue.length > 8 ? 'long-amount' : ''}">${revenue}</strong>
+        <span class="daily-count"><span class="nav-icon">${icons.bill}</span>${stats.todayTransactions} transaksi hari ini</span>
+      </section>
+      <div class="grid stats-grid">
+        ${statCard('Penjualan bulan ini', formatCurrency(stats.monthRevenue), false, icons.report)}
+        ${statCard('Persediaan masuk', formatCurrency(stats.monthExpensesTotal), stats.monthExpensesTotal > 0, icons.expense)}
+        ${statCard('Bon belum dibayar', formatCurrency(stats.unpaidTotal), stats.unpaidTotal > 0, icons.cash)}
+      </div>
     </div>
+    <div class="dashboard-panels">
+      <section class="section card panel chart-panel">
+        <div class="section-header">
+          <h2>Penjualan 7 Hari</h2>
+        </div>
+        <div class="chart-wrap"><canvas id="weekly-chart"></canvas></div>
+      </section>
 
-    <div class="section">
-      <button class="btn" type="button" data-action="new-sale">+ Catat Penjualan Baru</button>
+      <section class="section card panel recent">
+        <div class="section-header">
+          <h2>Transaksi Terbaru</h2>
+        </div>
+        ${searchControl('dashboard-search', 'Cari transaksi terbaru')}
+        <div class="list" id="dashboard-sales">
+          ${recentSales.length ? recentSales.map(saleItem).join('') : emptyState('Belum ada transaksi.')}
+        </div>
+      </section>
     </div>
-
-    <section class="section card panel chart-panel">
-      <div class="section-header">
-        <h2>Penjualan 7 Hari</h2>
-      </div>
-      <div class="chart-wrap"><canvas id="weekly-chart"></canvas></div>
-    </section>
-
-    <section class="section">
-      <div class="section-header">
-        <h2>Transaksi Terbaru</h2>
-      </div>
-      ${searchControl('dashboard-search', 'Cari transaksi terbaru')}
-      <div class="list" id="dashboard-sales">
-        ${recentSales.length ? recentSales.map(saleItem).join('') : emptyState('Belum ada transaksi.')}
-      </div>
-    </section>
   `;
 
   app.querySelector('[data-action="new-sale"]').addEventListener('click', () => showSaleModal());
   setupSearch('dashboard-search', 'dashboard-sales', '.list-item');
   attachSaleActions();
   const week = weeklyRevenue();
+  const options = chartOptions();
+  if (week.values.every(value => value === 0)) {
+    options.scales.y.suggestedMax = 100000;
+    const message = document.createElement('span');
+    message.className = 'chart-empty';
+    message.textContent = 'Belum ada pembayaran untuk penjualan 7 hari terakhir';
+    document.getElementById('weekly-chart').after(message);
+  }
   createChart('weekly', 'weekly-chart', {
     type: 'bar',
     data: {
       labels: week.labels,
       datasets: [{
         data: week.values,
-        backgroundColor: '#C96A2B',
+        backgroundColor: '#23705a',
         borderRadius: 8
       }]
     },
-    options: chartOptions()
+    options
   });
 }
 
-function statCard(label, value, warning = false) {
+function statCard(label, value, warning = false, icon = '') {
   return `
     <article class="card stat-card ${warning ? 'warning' : ''}">
+      ${icon ? `<span class="nav-icon">${icon}</span>` : ''}
       <p class="stat-label">${escapeHtml(label)}</p>
-      <p class="stat-value">${escapeHtml(value)}</p>
+      <p class="stat-value${value.length > 10 ? ' long-amount' : ''}">${escapeHtml(value)}</p>
     </article>
   `;
 }
@@ -321,9 +363,9 @@ function saleItem(sale) {
         </div>
       </div>
       <div class="card-actions">
-        <button class="btn compact secondary" type="button" data-invoice-sale="${sale.id}">Invoice</button>
-        <button class="btn compact secondary" type="button" data-edit-sale="${sale.id}">Ubah</button>
-        <button class="btn compact ghost-danger" type="button" data-delete-sale="${sale.id}">Hapus</button>
+        <button class="btn compact secondary" type="button" data-invoice-sale="${sale.id}">${actions.print} Invoice</button>
+        <button class="btn compact secondary" type="button" data-edit-sale="${sale.id}">${actions.edit} Ubah</button>
+        <button class="btn compact ghost-danger" type="button" data-delete-sale="${sale.id}">${actions.remove} Hapus</button>
       </div>
     </article>
   `;
@@ -728,12 +770,19 @@ function emptyState(message) {
 }
 
 function searchControl(id, placeholder, value = '') {
+  const shortLabel = {
+    'debt-search': 'Cari pelanggan atau tagihan',
+    'expense-search': 'Cari barang atau toko',
+    'cash-search': 'Cari catatan kas',
+    'calculation-search': 'Cari riwayat kalkulasi'
+  }[id] || placeholder;
   return `
     <div class="search-box">
       <input
         id="${id}"
         type="search"
-        placeholder="${escapeHtml(placeholder)}"
+        placeholder="${escapeHtml(shortLabel)}"
+        title="${escapeHtml(placeholder)}"
         aria-label="${escapeHtml(placeholder)}"
         value="${escapeHtml(value)}"
       >
@@ -757,13 +806,22 @@ function setupSearch(inputId, containerId, itemSelector, onQueryChange) {
     const query = input.value.trim().toLocaleLowerCase('id-ID');
     let visible = 0;
     container.querySelectorAll(itemSelector).forEach((item) => {
-      const matches = !query || item.textContent.toLocaleLowerCase('id-ID').includes(query);
+      const text = item.textContent.toLocaleLowerCase('id-ID');
+      const matches = !query || text.includes(query)
+        || (/^\d+$/.test(query) && text.replaceAll('.', '').includes(query));
       item.hidden = !matches;
       if (matches) visible += 1;
     });
     emptyStates.forEach((empty) => {
       empty.hidden = Boolean(query);
     });
+    if (containerId === 'debt-search-results') {
+      container.querySelectorAll('section').forEach(section => {
+        const count = section.querySelectorAll('.list-item:not([hidden])').length;
+        section.hidden = Boolean(query) && count === 0;
+        section.querySelector('.section-count').textContent = count;
+      });
+    }
     noResults.hidden = !query || visible > 0;
     if (onQueryChange) onQueryChange(input.value);
   };
@@ -800,7 +858,7 @@ function showSaleModal(sale) {
         </select>
       </div>
       <div id="sale-items" class="form-grid"></div>
-      <button class="btn secondary" type="button" id="add-sale-item">+ Tambah Produk</button>
+      <button class="btn secondary" type="button" id="add-sale-item">${actions.add} Tambah Produk</button>
       <div class="summary-box">
         <div class="summary-line"><span>Total harga</span><strong id="sale-total">Rp0</strong></div>
       </div>
@@ -812,10 +870,14 @@ function showSaleModal(sale) {
         </select>
       </div>
       <div class="field">
+        <label for="sale-due">Jatuh tempo (opsional)</label>
+        <input id="sale-due" type="date" value="${escapeHtml(sale?.due_date || '')}">
+      </div>
+      <div class="field">
         <label for="sale-notes">Catatan</label>
         <textarea id="sale-notes" name="notes" rows="3">${escapeHtml(sale?.notes || '')}</textarea>
       </div>
-      <button class="btn" type="submit">Simpan</button>
+      <button class="btn" type="submit">${actions.save} Simpan</button>
     </form>
   `);
 
@@ -823,17 +885,30 @@ function showSaleModal(sale) {
   const addButton = document.getElementById('add-sale-item');
   const form = document.getElementById('sale-form');
   const total = document.getElementById('sale-total');
+  const saleDate = form.querySelector('#sale-date');
+  const due = form.querySelector('#sale-due');
+  const statusField = form.querySelector('#sale-status');
+  function syncDue() {
+    due.min = saleDate.value;
+    due.parentElement.hidden = statusField.value === 'paid';
+    due.disabled = due.parentElement.hidden;
+  }
+  saleDate.addEventListener('change', syncDue);
+  statusField.addEventListener('change', syncDue);
+  syncDue();
 
-  function addRow(productId = state.products[0]?.id, qty = 1, price, productName = '') {
+  function addRow(productId, qty = 1, price, productName = '') {
     const product = state.products.find((item) => String(item.id) === String(productId))
-      || state.products.find((item) => item.name === productName)
-      || state.products[0];
+      || (productName ? null : state.products[0]);
     const row = document.createElement('div');
     row.className = 'item-editor';
     row.innerHTML = `
       <div class="field">
         <label>Produk</label>
-        <select class="sale-product" required>${productOptions(product?.id)}</select>
+        <select class="sale-product" required>
+          ${!product && productName ? `<option value="original" selected>${escapeHtml(productName)}</option>` : ''}
+          ${productOptions(product?.id)}
+        </select>
       </div>
       <div class="field">
         <label>Jumlah</label>
@@ -844,14 +919,13 @@ function showSaleModal(sale) {
         <input class="sale-price" type="number" min="0" value="${price ?? product?.price_per_box ?? 0}" required>
       </div>
       <button class="remove-item-button remove-row" type="button" aria-label="Hapus produk">
-        <span aria-hidden="true">x</span>
-        <span>Hapus produk</span>
+        ${actions.remove}
       </button>
     `;
     list.appendChild(row);
     row.querySelector('.sale-product').addEventListener('change', (event) => {
       const selected = state.products.find((item) => String(item.id) === event.target.value);
-      row.querySelector('.sale-price').value = selected?.price_per_box || 0;
+      row.querySelector('.sale-price').value = selected?.price_per_box ?? price ?? 0;
       updateTotal();
     });
     row.querySelectorAll('input, select').forEach((field) => field.addEventListener('input', updateTotal));
@@ -866,9 +940,10 @@ function showSaleModal(sale) {
 
   function readItems() {
     return Array.from(list.children).map((row) => {
-      const selected = state.products.find((product) => String(product.id) === row.querySelector('.sale-product').value);
+      const select = row.querySelector('.sale-product');
+      const selected = state.products.find((product) => String(product.id) === select.value);
       return {
-        product_name: selected?.name || 'Lainnya',
+        product_name: selected?.name ?? select.selectedOptions[0]?.textContent ?? '',
         qty: Number(row.querySelector('.sale-qty').value || 0),
         price_per_box: Number(row.querySelector('.sale-price').value || 0)
       };
@@ -878,6 +953,13 @@ function showSaleModal(sale) {
   function updateTotal() {
     const sum = readItems().reduce((totalValue, item) => totalValue + item.qty * item.price_per_box, 0);
     total.textContent = formatCurrency(sum);
+    const status = form.querySelector('#sale-status');
+    const unpaid = status.querySelector('[value="unpaid"]');
+    const received = paidAmount(sale);
+    unpaid.disabled = received > 0 && sum <= received;
+    unpaid.textContent = received > 0 && sum > received ? 'Dibayar sebagian' : 'Belum Bayar';
+    if (unpaid.disabled) status.value = 'paid';
+    syncDue();
   }
 
   addButton.addEventListener('click', () => addRow());
@@ -888,7 +970,8 @@ function showSaleModal(sale) {
         method: editing ? 'PUT' : 'POST',
         body: JSON.stringify({
           buyer_name: document.getElementById('buyer-name').value,
-          created_at: document.getElementById('sale-date').value,
+          created_at: saleDate.value,
+          due_date: due.disabled ? null : due.value || null,
           category: document.getElementById('sale-category').value,
           items: readItems(),
           status: document.getElementById('sale-status').value,
@@ -908,6 +991,8 @@ function showSaleModal(sale) {
       const product = state.products.find((candidate) => candidate.name === item.product_name);
       addRow(product?.id, item.qty, item.price_per_box, item.product_name);
     });
+    if (sale.status === 'unpaid' && remainingAmount(sale) > 0) statusField.value = 'unpaid';
+    syncDue();
   } else {
     addRow();
   }
@@ -920,49 +1005,55 @@ function renderDebts() {
 
   function matchesDateFilter(sale) {
     const now = new Date();
-    if (filter === 'week') return daysBetween(sale.created_at) <= 7;
+    if (filter === 'week') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 6);
+      const date = sale.created_at.slice(0, 10);
+      return date >= localDateKey(start) && date <= localDateKey(now);
+    }
     if (filter === 'month') return String(sale.created_at).startsWith(monthKey(now));
     return true;
   }
 
   function draw() {
+    const byDueDate = (a, b) => (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31');
     const orders = state.sales.filter((sale) => (
       sale.status === 'unpaid'
       && sale.category === 'ORDER'
       && matchesDateFilter(sale)
-    ));
+    )).sort(byDueDate);
     const debts = state.sales.filter((sale) => (
       sale.status === 'unpaid'
       && sale.category !== 'ORDER'
       && matchesDateFilter(sale)
-    ));
-    const paid = state.sales.filter((sale) => sale.status === 'paid');
+    )).sort(byDueDate);
+    const paid = state.sales.filter((sale) => sale.status === 'paid' && matchesDateFilter(sale));
     const outstanding = [...orders, ...debts];
     const total = outstanding.reduce((sum, sale) => sum + remainingAmount(sale), 0);
     app.innerHTML = `
       <h1 class="page-title">Bon / Tagihan</h1>
-      <p class="page-subtitle">Order, bon pelanggan, dan transaksi lunas dipisahkan agar mudah dipantau.</p>
 
       <div class="grid stats-grid">
         ${statCard('Total piutang', formatCurrency(total), total > 0)}
         ${statCard('Order aktif', `${orders.length}`)}
-        ${statCard('Bon outstanding', `${debts.length}`)}
+        ${statCard('Bon aktif', `${debts.length}`)}
         ${statCard('Sudah lunas', `${paid.length}`)}
       </div>
 
-      <div class="section">
+      <div class="debt-tools">
         ${searchControl('debt-search', 'Cari nama pelanggan, produk, status, atau nominal', searchQuery)}
+          <div class="segmented" id="debt-filter">
+            <button type="button" data-filter="all" aria-pressed="${filter === 'all'}" class="${filter === 'all' ? 'active' : ''}">Semua</button>
+            <button type="button" data-filter="week" aria-pressed="${filter === 'week'}" class="${filter === 'week' ? 'active' : ''}">7 hari</button>
+            <button type="button" data-filter="month" aria-pressed="${filter === 'month'}" class="${filter === 'month' ? 'active' : ''}">Bulan ini</button>
+          </div>
       </div>
 
       <div id="debt-search-results">
       <section class="section">
         <div class="section-header debt-page-header">
           <h2>Order <span class="section-count">${orders.length}</span></h2>
-          <div class="segmented" id="debt-filter">
-            <button type="button" data-filter="all" class="${filter === 'all' ? 'active' : ''}">Semua</button>
-            <button type="button" data-filter="week" class="${filter === 'week' ? 'active' : ''}">7 hari</button>
-            <button type="button" data-filter="month" class="${filter === 'month' ? 'active' : ''}">Bulan ini</button>
-          </div>
+
         </div>
         <div class="list">
           ${orders.length ? orders.map(debtItem).join('') : emptyState('Tidak ada order aktif pada periode ini.')}
@@ -974,7 +1065,7 @@ function renderDebts() {
           <h2>Bon <span class="section-count">${debts.length}</span></h2>
         </div>
         <div class="list">
-          ${debts.length ? debts.map(debtItem).join('') : emptyState('Tidak ada bon outstanding pada periode ini.')}
+          ${debts.length ? debts.map(debtItem).join('') : emptyState('Tidak ada bon aktif pada periode ini.')}
         </div>
       </section>
 
@@ -1014,7 +1105,8 @@ function debtItem(sale) {
         <div>
           <p class="item-title">${escapeHtml(sale.buyer_name)}</p>
           <p class="item-meta">${itemSummary(sale.items)}</p>
-          <p class="item-meta">${formatDate(sale.created_at)} - ${daysBetween(sale.created_at)} hari tertunggak</p>
+          <p class="item-meta">Transaksi ${formatDate(sale.created_at)}</p>
+          ${sale.due_date ? `<p class="due-label ${sale.due_date <= localDateKey() ? 'urgent' : ''}">Jatuh tempo ${formatDate(sale.due_date)}</p>` : ''}
         </div>
         <div style="text-align:right">
           <strong>${formatCurrency(remaining)}</strong>
@@ -1025,11 +1117,11 @@ function debtItem(sale) {
         <div class="action-group">
           <button class="btn compact success" type="button" data-partial-pay-id="${sale.id}">Bayar Sebagian</button>
           <button class="btn compact secondary" type="button" data-pay-id="${sale.id}">Bayar Lunas</button>
-          <button class="btn compact secondary" type="button" data-invoice-sale="${sale.id}">Cetak Invoice</button>
+          <button class="btn compact secondary" type="button" data-invoice-sale="${sale.id}">${actions.print} Cetak Invoice</button>
         </div>
         <div class="action-group">
-          <button class="btn compact secondary" type="button" data-edit-sale="${sale.id}">Ubah</button>
-          <button class="btn compact ghost-danger" type="button" data-delete-sale="${sale.id}">Hapus</button>
+          <button class="btn compact secondary" type="button" data-edit-sale="${sale.id}">${actions.edit} Ubah</button>
+          <button class="btn compact ghost-danger" type="button" data-delete-sale="${sale.id}">${actions.remove} Hapus</button>
         </div>
       </div>
     </article>
@@ -1049,8 +1141,10 @@ function renderExpenses() {
   }, {});
 
   app.innerHTML = `
-    <h1 class="page-title">Belanja Bahan</h1>
-    <p class="page-subtitle">Catat pembelian bahan, kemasan, dan biaya operasional produksi.</p>
+    <header class="page-tools">
+      <h1 class="page-title">Belanja Bahan</h1>
+      <button class="btn" type="button" data-action="new-expense">${actions.add} Catat Belanja</button>
+    </header>
 
     <div class="grid stats-grid">
       ${statCard('Belanja hari ini', formatCurrency(todayTotal), todayTotal > 0)}
@@ -1059,12 +1153,8 @@ function renderExpenses() {
       ${statCard('Kategori aktif', `${Object.keys(categoryTotals).length}`)}
     </div>
 
-    <div class="section">
-      <button class="btn" type="button" data-action="new-expense">+ Catat Belanja</button>
-    </div>
-
     <section class="section card panel">
-      <div class="section-header"><h2>Breakdown Bulan Ini</h2></div>
+      <div class="section-header"><h2>Belanja per Kategori</h2></div>
       ${Object.keys(categoryTotals).length ? `
         <div class="summary-box">
           ${Object.entries(categoryTotals).map(([category, amount]) => `
@@ -1104,8 +1194,8 @@ function expenseItem(expense) {
       </div>
       ${expense.notes ? `<p class="item-meta">${escapeHtml(expense.notes)}</p>` : ''}
       <div class="button-row">
-        <button class="btn secondary" type="button" data-edit-expense="${expense.id}">Edit</button>
-        <button class="btn danger" type="button" data-delete-expense="${expense.id}">Hapus</button>
+        <button class="btn secondary" type="button" data-edit-expense="${expense.id}">${actions.edit} Edit</button>
+        <button class="btn danger" type="button" data-delete-expense="${expense.id}">${actions.remove} Hapus</button>
       </div>
     </article>
   `;
@@ -1160,7 +1250,7 @@ function showExpenseModal(expense) {
         <label for="expense-notes">Catatan</label>
         <textarea id="expense-notes" rows="3">${escapeHtml(expense?.notes || '')}</textarea>
       </div>
-      <button class="btn" type="submit">Simpan</button>
+      <button class="btn" type="submit">${actions.save} Simpan</button>
     </form>
   `);
 
@@ -1204,7 +1294,7 @@ async function markPaid(event) {
   const id = event.currentTarget.dataset.payId;
   if (!window.confirm('Catat pembayaran seluruh sisa tagihan?')) return;
   try {
-    await api(`/api/sales/${id}/pay`, { method: 'PATCH' });
+    await api(`/api/sales/${id}/pay`, { method: 'PATCH', body: JSON.stringify({ paid_at: localDateKey() }) });
     showToast('Pembayaran lunas dicatat');
     await route();
   } catch (error) {
@@ -1230,24 +1320,29 @@ function showPaymentModal(sale) {
         <label for="payment-date">Tanggal pembayaran</label>
         <input id="payment-date" type="date" value="${localDateKey()}" required>
       </div>
-      <button class="btn success" type="submit">Simpan Pembayaran</button>
+      <button class="btn success" type="submit">${actions.save} Simpan Pembayaran</button>
     </form>
   `);
 
   document.getElementById('partial-payment-form').addEventListener('submit', async (event) => {
     event.preventDefault();
+    const submit = event.currentTarget.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
+      const amount = Number(document.getElementById('payment-amount').value);
       await api(`/api/sales/${sale.id}/pay`, {
         method: 'PATCH',
         body: JSON.stringify({
-          amount: Number(document.getElementById('payment-amount').value),
+          amount,
           paid_at: document.getElementById('payment-date').value
         })
       });
       closeModal();
-      showToast('Pembayaran sebagian dicatat');
+      showToast(amount === remaining ? 'Pembayaran lunas dicatat' : 'Pembayaran sebagian dicatat');
       await route();
     } catch (error) {
+      submit.disabled = false;
       showToast(error.message, 'error');
     }
   });
@@ -1280,7 +1375,6 @@ function renderCash() {
   const manualEntries = state.cash.entries.filter((entry) => entry.source === 'cash');
   app.innerHTML = `
     <h1 class="page-title">Kas</h1>
-    <p class="page-subtitle">Buku kas dari modal, pembayaran penjualan, belanja, dan koreksi manual.</p>
 
     <div class="grid stats-grid">
       ${statCard('Saldo kas', formatCurrency(summary.balance), summary.balance < 0)}
@@ -1290,9 +1384,10 @@ function renderCash() {
     </div>
 
     <div class="section cash-action-grid">
-      <button class="btn" type="button" data-action="cash-capital">+ Modal Masuk</button>
-      <button class="btn secondary" type="button" data-action="cash-out">+ Dana Keluar</button>
-      <button class="btn secondary" type="button" data-action="cash-adjustment">Koreksi Kas</button>
+      <h2 class="compact-title">Catat kas</h2>
+      <button class="btn" type="button" data-action="cash-capital">${actions.incoming} Modal Masuk</button>
+      <button class="btn secondary" type="button" data-action="cash-out">${actions.outgoing} Dana Keluar</button>
+      <button class="btn secondary" type="button" data-action="cash-adjustment">${actions.adjust} Koreksi Kas</button>
     </div>
 
     <section class="section">
@@ -1343,8 +1438,8 @@ function cashItem(entry) {
       </div>
       ${entry.editable ? `
         <div class="button-row">
-          <button class="btn secondary" type="button" data-edit-cash="${entry.raw_id}">Edit</button>
-          <button class="btn danger" type="button" data-delete-cash="${entry.raw_id}">Hapus</button>
+          <button class="btn secondary" type="button" data-edit-cash="${entry.raw_id}">${actions.edit} Edit</button>
+          <button class="btn danger" type="button" data-delete-cash="${entry.raw_id}">${actions.remove} Hapus</button>
         </div>
       ` : `<p class="item-meta">Otomatis dari ${entry.source === 'sale' ? 'pembayaran penjualan' : 'belanja'}.</p>`}
     </article>
@@ -1398,7 +1493,7 @@ function showCashModal(entry, defaults = {}) {
         <label for="cash-notes">Catatan</label>
         <textarea id="cash-notes" rows="3">${escapeHtml(entry?.notes || '')}</textarea>
       </div>
-      <button class="btn" type="submit">Simpan</button>
+      <button class="btn" type="submit">${actions.save} Simpan</button>
     </form>
   `);
 
@@ -1440,34 +1535,7 @@ async function deleteCash(event) {
 function renderCalculator() {
   app.innerHTML = `
     <h1 class="page-title">Kalkulator</h1>
-    <p class="page-subtitle">Kelola harga produk dan hitung keuntungan per resep.</p>
-
-    <section class="section">
-      <div class="section-header">
-        <h2>Produk & Harga</h2>
-        <button class="btn" type="button" data-action="new-product">+ Tambah Produk</button>
-      </div>
-      ${searchControl('product-search', 'Cari produk atau harga')}
-      <div class="table-wrap" id="product-list">
-        <table>
-          <thead><tr><th>Produk</th><th>Harga/kotak</th><th>Aksi</th></tr></thead>
-          <tbody>
-            ${state.products.map((product) => `
-              <tr>
-                <td>${escapeHtml(product.name)}</td>
-                <td>${formatCurrency(product.price_per_box)}</td>
-                <td>
-                  <div class="button-row">
-                    <button class="btn secondary" type="button" data-edit-product="${product.id}">Edit</button>
-                    <button class="btn danger" type="button" data-delete-product="${product.id}">Hapus</button>
-                  </div>
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <p class="page-subtitle">Hitung keuntungan per resep dan kelola harga produk.</p>
 
     <section class="section card panel">
       <div class="section-header">
@@ -1479,7 +1547,7 @@ function renderCalculator() {
           <select id="calc-product" required>${productOptions()}</select>
         </div>
         <div id="ingredient-list" class="form-grid"></div>
-        <button class="btn secondary" type="button" id="add-ingredient">+ Tambah Bahan</button>
+        <button class="btn secondary" type="button" id="add-ingredient">${actions.add} Tambah Bahan</button>
         <div class="grid two-col">
           <div class="field">
             <label for="extra-costs">Biaya tambahan</label>
@@ -1495,8 +1563,35 @@ function renderCalculator() {
           </div>
         </div>
         <div class="summary-box" id="calc-result"></div>
-        <button class="btn" type="submit">Simpan Kalkulasi</button>
+        <button class="btn" type="submit">${actions.save} Simpan Kalkulasi</button>
       </form>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <h2>Produk & Harga</h2>
+        <button class="btn" type="button" data-action="new-product">${actions.add} Tambah Produk</button>
+      </div>
+      ${searchControl('product-search', 'Cari produk atau harga')}
+      <div class="table-wrap" id="product-list">
+        <table>
+          <thead><tr><th>Produk</th><th>Harga/kotak</th><th>Aksi</th></tr></thead>
+          <tbody>
+            ${state.products.map((product) => `
+              <tr>
+                <td>${escapeHtml(product.name)}</td>
+                <td>${formatCurrency(product.price_per_box)}</td>
+                <td>
+                  <div class="button-row">
+                    <button class="btn secondary" type="button" data-edit-product="${product.id}">${actions.edit} Edit</button>
+                    <button class="btn danger" type="button" data-delete-product="${product.id}">${actions.remove} Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="section">
@@ -1535,8 +1630,8 @@ function calcItem(calc) {
         <strong>${formatCurrency(calc.profit_per_box)}/kotak</strong>
       </div>
       <div class="button-row">
-        <button class="btn secondary" type="button" data-edit-calc="${calc.id}">Edit</button>
-        <button class="btn danger" type="button" data-delete-calc="${calc.id}">Hapus</button>
+        <button class="btn secondary" type="button" data-edit-calc="${calc.id}">${actions.edit} Edit</button>
+        <button class="btn danger" type="button" data-delete-calc="${calc.id}">${actions.remove} Hapus</button>
       </div>
     </article>
   `;
@@ -1565,7 +1660,7 @@ function setupCalculatorForm() {
         <label>Harga</label>
         <input class="ingredient-price" type="number" min="0" value="0" required>
       </div>
-      <button class="icon-button remove-ingredient" type="button" aria-label="Hapus">x</button>
+      <button class="icon-button remove-ingredient" type="button" aria-label="Hapus bahan">${actions.remove}</button>
     `;
     ingredientList.appendChild(row);
     row.querySelectorAll('input').forEach((input) => input.addEventListener('input', updateResult));
@@ -1657,7 +1752,7 @@ function showProductModal(product) {
         <label for="product-price">Harga jual per kotak</label>
         <input id="product-price" type="number" min="0" required value="${product?.price_per_box || 0}">
       </div>
-      <button class="btn" type="submit">Simpan</button>
+      <button class="btn" type="submit">${actions.save} Simpan</button>
     </form>
   `);
   document.getElementById('product-form').addEventListener('submit', async (event) => {
@@ -1688,7 +1783,7 @@ function showCalculationModal(calc) {
         <input id="edit-calc-product" required value="${escapeHtml(calc.product_name)}">
       </div>
       <div id="edit-ingredient-list" class="form-grid"></div>
-      <button class="btn secondary" type="button" id="edit-add-ingredient">+ Tambah Bahan</button>
+      <button class="btn secondary" type="button" id="edit-add-ingredient">${actions.add} Tambah Bahan</button>
       <div class="grid two-col">
         <div class="field">
           <label for="edit-extra-costs">Biaya tambahan</label>
@@ -1704,7 +1799,7 @@ function showCalculationModal(calc) {
         </div>
       </div>
       <div class="summary-box" id="edit-calc-result"></div>
-      <button class="btn" type="submit">Simpan</button>
+      <button class="btn" type="submit">${actions.save} Simpan</button>
     </form>
   `);
 
@@ -1726,7 +1821,7 @@ function showCalculationModal(calc) {
         <label>Harga</label>
         <input class="ingredient-price" type="number" min="0" value="${item.price || 0}" required>
       </div>
-      <button class="icon-button remove-ingredient" type="button" aria-label="Hapus">x</button>
+      <button class="icon-button remove-ingredient" type="button" aria-label="Hapus bahan">${actions.remove}</button>
     `;
     ingredientList.appendChild(row);
     row.querySelectorAll('input').forEach((input) => input.addEventListener('input', updateResult));
@@ -1828,24 +1923,18 @@ async function renderReports() {
   const year = Number(new URLSearchParams(window.location.search).get('year') || date.getFullYear());
   const month = Number(new URLSearchParams(window.location.search).get('month') || date.getMonth() + 1);
   const report = await api(`/api/reports/monthly?year=${year}&month=${month}`);
+  if (window.location.hash !== '#laporan') return;
   const bestProduct = report.revenue_by_product[0];
 
   app.innerHTML = `
     <h1 class="page-title">Laporan Bulanan</h1>
-    <p class="page-subtitle">Rekap performa bisnis untuk ${escapeHtml(report.period)}.</p>
-
-    <div class="section-header">
-      <button class="btn secondary" type="button" data-month-nav="-1">&lt;</button>
-      <h2>${escapeHtml(report.period)}</h2>
-      <button class="btn secondary" type="button" data-month-nav="1">&gt;</button>
-    </div>
-
-    <div class="section report-export-card">
-      <div>
-        <p class="report-export-title">Export laporan PDF</p>
-        <p class="report-export-copy">Format A4 rapi dengan ringkasan, tabel, dan estimasi profit.</p>
+    <div class="report-tools">
+      <div class="section-header">
+        <button class="btn secondary" type="button" aria-label="Bulan sebelumnya" data-month-nav="-1">${actions.previous}</button>
+        <h2>${escapeHtml(report.period)}</h2>
+        <button class="btn secondary" type="button" aria-label="Bulan berikutnya" data-month-nav="1">${actions.next}</button>
       </div>
-      <button class="btn" type="button" id="export-report">Cetak / Simpan PDF</button>
+      <button class="btn" type="button" id="export-report">${actions.print} Cetak / Simpan PDF</button>
     </div>
 
     <div class="grid stats-grid">
@@ -1856,14 +1945,21 @@ async function renderReports() {
       ${statCard('Kotak terjual', `${report.total_boxes_sold}`)}
     </div>
 
-    <section class="section card panel chart-panel">
+    <div class="report-charts">
+      <section class="card panel chart-panel">
+        <div class="section-header"><h2>Perbandingan Omzet</h2><span class="badge">6 bulan</span></div>
+        <div id="revenue-bars"></div>
+        <p class="item-meta">Pembayaran yang diterima, dikelompokkan menurut bulan penjualan.</p>
+      </section>
+      <section class="card panel chart-panel">
       <div class="section-header"><h2>Penjualan Harian</h2></div>
       <div class="chart-wrap"><canvas id="monthly-chart"></canvas></div>
-    </section>
+      </section>
+    </div>
 
     <section class="section">
       <div class="section-header">
-        <h2>Breakdown Produk</h2>
+        <h2>Penjualan per Produk</h2>
         ${bestProduct ? `<span class="badge">Terlaris: ${escapeHtml(bestProduct.product_name)}</span>` : ''}
       </div>
       <div class="table-wrap report-table report-product-table">
@@ -1884,7 +1980,7 @@ async function renderReports() {
     </section>
 
     <section class="section">
-      <div class="section-header"><h2>Breakdown Persediaan Masuk</h2></div>
+      <div class="section-header"><h2>Persediaan per Kategori</h2></div>
       <div class="table-wrap report-table report-expense-table">
         <table>
           <thead><tr><th>Kategori</th><th>Catatan</th><th>Total</th></tr></thead>
@@ -1902,7 +1998,7 @@ async function renderReports() {
     </section>
 
     <section class="section card panel">
-      <div class="section-header"><h2>Estimasi Keuntungan Bersih</h2></div>
+      <div class="section-header"><h2>Estimasi Laba Produksi</h2></div>
       ${profitSummary(report.estimated_profit)}
     </section>
 
@@ -1922,6 +2018,7 @@ async function renderReports() {
     </details>
   `;
 
+  drawRevenueBars(year, month);
   app.querySelectorAll('[data-month-nav]').forEach((button) => button.addEventListener('click', () => {
     const next = new Date(year, month - 1 + Number(button.dataset.monthNav), 1);
     window.history.replaceState(null, '', `?year=${next.getFullYear()}&month=${next.getMonth() + 1}${window.location.hash || '#laporan'}`);
@@ -1930,32 +2027,37 @@ async function renderReports() {
   document.getElementById('export-report').addEventListener('click', () => exportReport(report, year, month));
   setupSearch('report-transaction-search', 'report-transaction-list', '.list-item');
   attachSaleActions();
+  const options = chartOptions();
+  if (report.daily_revenue.every(item => item.revenue === 0)) {
+    options.scales.y.suggestedMax = 100000;
+    options.elements = { point: { radius: 0 } };
+  }
   createChart('monthly', 'monthly-chart', {
     type: 'line',
     data: {
       labels: report.daily_revenue.map((item) => Number(item.date.slice(-2))),
       datasets: [{
         data: report.daily_revenue.map((item) => item.revenue),
-        borderColor: '#C96A2B',
-        backgroundColor: 'rgba(201, 106, 43, 0.12)',
+        borderColor: '#23705a',
+        backgroundColor: 'rgba(35, 112, 90, 0.12)',
         fill: true,
         tension: 0.25
       }]
     },
-    options: chartOptions()
+    options
   });
 }
 
 function profitSummary(profit) {
   if (!profit.has_calculation_data) {
-    return `<p class="item-meta">Simpan kalkulasi resep di halaman Kalkulator untuk melihat estimasi keuntungan bersih.</p>`;
+    return `<p class="item-meta">Lengkapi kalkulasi resep untuk setiap produk yang sudah dibayar agar estimasi laba bisa dihitung.</p>`;
   }
   return `
     <div class="summary-box">
-      <div class="summary-line"><span>Total pemasukan lunas</span><strong>${formatCurrency(profit.total_revenue_paid)}</strong></div>
+      <div class="summary-line"><span>Total pembayaran</span><strong>${formatCurrency(profit.total_revenue_paid)}</strong></div>
       <div class="summary-line"><span>Estimasi modal produksi</span><strong>${formatCurrency(profit.estimated_cogs)}</strong></div>
-      <div class="summary-line"><span>Estimasi untung bersih</span><strong>${formatCurrency(profit.net_profit)}</strong></div>
-      <div class="summary-line"><span>Margin bersih</span><strong>${profit.margin_percent}%</strong></div>
+      <div class="summary-line"><span>Estimasi laba produksi</span><strong>${formatCurrency(profit.net_profit)}</strong></div>
+      <div class="summary-line"><span>Margin produksi</span><strong>${profit.margin_percent}%</strong></div>
     </div>
   `;
 }
@@ -2218,7 +2320,7 @@ function exportReport(report, year, month) {
           'Belum ada persediaan masuk bulan ini.'
         )}
 
-        <h2 class="section-title">Estimasi Keuntungan Bersih</h2>
+        <h2 class="section-title">Estimasi Laba Produksi</h2>
         ${pdfProfitSummary(report.estimated_profit)}
 
         <h2 class="section-title">Daftar Transaksi</h2>
@@ -2325,13 +2427,13 @@ function pdfTable(headers, rows, emptyMessage) {
 
 function pdfProfitSummary(profit) {
   if (!profit.has_calculation_data) {
-    return '<p>Simpan kalkulasi resep di halaman Kalkulator untuk melihat estimasi keuntungan bersih.</p>';
+    return '<p>Lengkapi kalkulasi resep untuk setiap produk yang sudah dibayar agar estimasi laba bisa dihitung.</p>';
   }
   return `
     <div class="profit-box">
-      <div><span>Pemasukan Lunas</span><strong>${formatCurrency(profit.total_revenue_paid)}</strong></div>
+      <div><span>Total Pembayaran</span><strong>${formatCurrency(profit.total_revenue_paid)}</strong></div>
       <div><span>Modal Produksi</span><strong>${formatCurrency(profit.estimated_cogs)}</strong></div>
-      <div><span>Untung Bersih</span><strong>${formatCurrency(profit.net_profit)}</strong></div>
+      <div><span>Laba Produksi</span><strong>${formatCurrency(profit.net_profit)}</strong></div>
       <div><span>Margin</span><strong>${profit.margin_percent}%</strong></div>
     </div>
   `;
@@ -2351,10 +2453,12 @@ function chartOptions() {
     },
     scales: {
       y: {
+        beginAtZero: true,
         ticks: {
+          maxTicksLimit: 5,
           callback: (value) => Number(value) >= 1000 ? `${Number(value) / 1000}rb` : value
         },
-        grid: { color: '#EAD9C8' }
+        grid: { color: '#eeeae5' }
       },
       x: {
         grid: { display: false }
@@ -2368,13 +2472,17 @@ async function route() {
   try {
     await refreshCommon();
     renderShell();
+    showDueReminders(state.sales);
     const hash = window.location.hash || '#dashboard';
+    app.dataset.page = hash.slice(1);
     if (!window.location.hash) window.location.hash = hash;
     if (hash === '#tagihan') renderDebts();
     else if (hash === '#belanja') renderExpenses();
     else if (hash === '#kas') renderCash();
     else if (hash === '#kalkulator') renderCalculator();
     else if (hash === '#laporan') await renderReports();
+    else if (hash === '#stok') await renderStock();
+    else if (hash === '#cadangan') await renderBackups();
     else if (hash === '#pengaturan') {
       window.location.hash = '#dashboard';
       return;
@@ -2386,5 +2494,8 @@ async function route() {
   }
 }
 
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => {
+  window.scrollTo(0, 0);
+  route();
+});
 route();

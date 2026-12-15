@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 200">
+ <defs>
+  <linearGradient id="crust" x2=".2" y2="1"><stop stop-color="#ffdf93"/><stop offset=".42" stop-color="#ef9b42"/><stop offset=".85" stop-color="#ba5020"/><stop offset="1" stop-color="#8b351b"/></linearGradient>
+  <linearGradient id="butter" x2=".3" y2="1"><stop stop-color="#fff1b5"/><stop offset=".4" stop-color="#ffbd54"/><stop offset=".8" stop-color="#e57726"/><stop offset="1" stop-color="#ac421d"/></linearGradient>
+  <g id="grain" fill="#e3a95f"><path d="M0 0Q-19-4-19-24Q-3-18 0 0M2 0Q20-7 18-26Q3-17 2 0"/></g>
+  <g id="wheat"><path stroke="#e3a95f" stroke-width="2" d="M1 0V116"/><use href="#grain" y="12"/><use href="#grain" y="34"/><use href="#grain" y="56"/><path fill="#ffd889" d="M1-4Q-11-21 1-36Q13-21 1-4"/></g>
+  <path id="star" fill="#ffda8e" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10"/>
+ </defs>
+ <ellipse cx="182" cy="172" rx="144" ry="11" fill="#301506" opacity=".36"/>
+ <use href="#wheat" transform="translate(77 75) rotate(-40) scale(.8)"/>
+ <use href="#wheat" transform="translate(103 46) rotate(-16) scale(.62)"/>
+ <use href="#wheat" transform="translate(303 96) rotate(44) scale(.65)"/>
+ <g stroke="#632d1b" stroke-width="3" stroke-linejoin="round">
+  <g transform="rotate(-12 192 100)">
+   <path fill="url(#crust)" d="M114 147Q94 139 95 102C93 48 143 25 197 29C251 23 289 61 284 112Q283 145 257 149Z"/>
+   <path fill="#ffdf94" stroke="#d87a30" d="M120 59Q144 35 165 35Q129 56 125 100Q113 86 120 59M169 43Q190 25 218 34Q172 57 170 105Q152 83 169 43M220 46Q232 32 251 48Q217 68 216 104Q203 75 220 46"/>
+   <path fill="none" stroke="#fff1b7" stroke-linecap="round" d="M132 57l12-9m30 5q8-12 22-15m27 19 12-11m19 12 6 8"/>
+   <path fill="none" stroke="#9f411c" stroke-width="2" d="M236 115l28-17m-24 24 29-17m-19 18 16-9"/>
+  </g>
+  <path fill="url(#butter)" d="M92 109Q32 115 38 168Q46 181 77 157L147 151Q182 183 191 166Q198 115 143 109Z"/>
+  <path fill="url(#butter)" d="M79 99Q40 110 59 158Q74 163 104 139L134 142Q151 161 170 157Q181 104 146 99Z"/>
+  <path fill="url(#butter)" d="M76 100Q103 78 145 96Q154 105 130 151Q112 159 94 151Q76 124 76 100Z"/>
+  <path fill="none" stroke="#fff2bb" stroke-linecap="round" d="M85 106Q105 92 137 101M88 113Q108 101 134 108M65 122l6-9m83-2 6 12m-113 29 4-9"/>
+  <path fill="none" stroke="#bd561e" stroke-width="2" d="M94 132q18 6 40-3m-38 10q17 6 34-2m-65 9 15-7m65 2 17 8"/>
+  <path fill="url(#crust)" d="M186 157Q174 120 206 106Q223 89 243 103Q270 97 284 119Q309 138 292 162Q279 178 223 175Q191 173 186 157"/>
+  <path fill="none" stroke="#a94b21" d="M206 107Q231 107 241 132Q251 111 273 112M241 132Q236 150 243 169"/>
+  <path fill="none" stroke="#ffe5a3" stroke-linecap="round" d="M198 127l4-4m10-4 4 3m6 15 3-3m-19 11 4-1m45-16 4-2m10 12 5 2m-18 9 3-2m19-22 3 3"/>
+ </g>
+ <use href="#star" x="48" y="97"/><use href="#star" x="270" y="21"/><use href="#star" x="307" y="55"/><use href="#star" x="126" y="21"/>
+</svg>

@@ -1,6 +1,6 @@
 const express = require('express');
 const path = require('path');
-const { initDatabase } = require('./database/db');
+const { db, initDatabase } = require('./database/db');
 
 const productsRouter = require('./routes/products');
 const salesRouter = require('./routes/sales');
@@ -18,6 +18,9 @@ initDatabase();
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+require('./database/backups').start(db, app);
+app.use('/api/backups', require('./routes/backups'));
+app.use('/api/stock', require('./routes/stock'));
 app.use('/api/products', productsRouter);
 app.use('/api/sales', salesRouter);
 app.use('/api/calculations', calculationsRouter);

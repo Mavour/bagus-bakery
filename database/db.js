@@ -9,11 +9,13 @@ if (!fs.existsSync(databaseDir)) {
   fs.mkdirSync(databaseDir, { recursive: true });
 }
 
+require('./backups').recover(databasePath);
 const db = new Database(databasePath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
 function initDatabase() {
+  const newCatalog = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'products'").get();
   db.exec(`
     CREATE TABLE IF NOT EXISTS products (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,6 +82,23 @@ function initDatabase() {
       FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE
     );
 
+    CREATE INDEX IF NOT EXISTS payments_by_sale ON sale_payments(sale_id);
+
+    CREATE TABLE IF NOT EXISTS ingredients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      unit TEXT NOT NULL,
+      minimum INTEGER NOT NULL CHECK(minimum >= 0)
+    );
+    CREATE TABLE IF NOT EXISTS stock_movements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ingredient_id INTEGER NOT NULL REFERENCES ingredients(id),
+      delta INTEGER NOT NULL CHECK(delta <> 0),
+      note TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS movements_by_material ON stock_movements(ingredient_id);
+
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
@@ -87,6 +106,9 @@ function initDatabase() {
   `);
 
   const saleColumns = db.prepare('PRAGMA table_info(sales)').all();
+  if (!saleColumns.some((column) => column.name === 'due_date')) {
+    db.exec('ALTER TABLE sales ADD COLUMN due_date TEXT');
+  }
   if (!saleColumns.some((column) => column.name === 'category')) {
     db.exec("ALTER TABLE sales ADD COLUMN category TEXT NOT NULL DEFAULT 'PENJUALAN'");
   }
@@ -101,8 +123,7 @@ function initDatabase() {
       );
   `);
 
-  const productCount = db.prepare('SELECT COUNT(*) AS count FROM products').get().count;
-  if (productCount === 0) {
+  if (newCatalog) {
     const insert = db.prepare('INSERT INTO products (name, price_per_box) VALUES (?, ?)');
     const seedProducts = [
       ['Nastar', 85000],

@@ -7,3 +7,5 @@ database/*.sqlite-wal
 
 *.log
 .env
+database/backups/
+database/*.recovering

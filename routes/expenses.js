@@ -30,7 +30,7 @@ function validateExpense(body) {
 }
 
 router.get('/', (req, res) => {
-  const limit = Math.min(Number(req.query.limit || 500), 1000);
+  const limit = req.query.limit === 'all' ? -1 : Math.min(Number(req.query.limit || 500), 1000);
   const rows = db.prepare('SELECT * FROM expenses ORDER BY datetime(purchased_at) DESC, id DESC LIMIT ?').all(limit);
   res.json(rows);
 });

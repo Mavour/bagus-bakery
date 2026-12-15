@@ -126,7 +126,9 @@ function estimateProfit(rows, totalRevenuePaid) {
     latestCalculations.map((calc) => [calc.product_name, calc.total_cost / calc.boxes_produced])
   );
 
-  if (costByProduct.size === 0) {
+  const missingCost = rows.some(row => row.paid_amount > 0
+    && parseItems(row.items).some(item => !costByProduct.has(item.product_name)));
+  if (costByProduct.size === 0 || missingCost) {
     return {
       total_revenue_paid: totalRevenuePaid,
       estimated_cogs: 0,
@@ -173,7 +175,6 @@ router.get('/monthly', (req, res) => {
 
   const previous = addMonth(year, month, -1);
   const previousRows = getMonthRows(monthKey(previous.year, previous.month));
-  const previousExpenses = getMonthExpenses(monthKey(previous.year, previous.month));
   const previousAggregate = aggregateRows(previousRows, new Date(previous.year, previous.month, 0).getDate(), monthKey(previous.year, previous.month));
 
   const revenueChange = aggregate.total_revenue - previousAggregate.total_revenue;

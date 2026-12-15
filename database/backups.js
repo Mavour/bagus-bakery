@@ -1,0 +1,129 @@
+const fs = require('fs');
+const path = require('path');
+const Database = require('better-sqlite3');
+
+const folder = path.join(__dirname, 'backups');
+const tables = ['products', 'sales', 'sale_payments', 'expenses', 'cash_transactions',
+  'profit_calculations', 'settings', 'ingredients', 'stock_movements'];
+const pattern = /^(auto|manual|before)-(\d{13})\.sqlite$/;
+let recovered = null;
+let lastError = null;
+
+function list() {
+  if (!fs.existsSync(folder)) return [];
+  return fs.readdirSync(folder).filter(name => pattern.test(name)).map(name => {
+    const [, type, timestamp] = pattern.exec(name);
+    return { name, type, time: Number(timestamp), bytes: fs.statSync(path.join(folder, name)).size };
+  }).sort((a, b) => b.time - a.time);
+}
+
+function inspect(file, snapshot) {
+  if (!fs.statSync(file).size) return false;
+  const source = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    if (source.pragma('quick_check', { simple: true }) !== 'ok') return false;
+    if (!snapshot) return true;
+    const names = source.prepare("SELECT name FROM sqlite_master WHERE type='table'").pluck().all();
+    return tables.every(table => names.includes(table)) && !source.pragma('foreign_key_check').length
+      && source.pragma('table_info(sales)').some(column => column.name === 'due_date');
+  } finally {
+    source.close();
+  }
+}
+
+function valid(file, snapshot = true) {
+  try { return inspect(file, snapshot); }
+  catch (error) {
+    if (['SQLITE_CORRUPT', 'SQLITE_NOTADB'].includes(error.code)) return false;
+    throw error;
+  }
+}
+
+function recover(file) {
+  const exists = fs.existsSync(file);
+  if (exists && valid(file, false)) return;
+  const copies = list();
+  if (!exists && !copies.length && !fs.existsSync(file + '-wal')) return;
+  const copy = copies.find(item => valid(path.join(folder, item.name)));
+  if (!copy) throw new Error('Database tidak utuh dan tidak ada cadangan yang valid. File asli dipertahankan.');
+  const staged = file + '.recovering';
+  fs.copyFileSync(path.join(folder, copy.name), staged);
+  if (!valid(staged)) throw new Error('Salinan pemulihan tidak valid.');
+  const archive = fs.mkdtempSync(path.join(folder, 'damaged-'));
+  for (const suffix of ['-shm', '-wal', '']) {
+    if (fs.existsSync(file + suffix)) fs.renameSync(file + suffix, path.join(archive, path.basename(file) + suffix));
+  }
+  fs.renameSync(staged, file);
+  recovered = copy;
+  console.warn('Database dipulihkan dari', copy.name, 'File lama disimpan di', archive);
+}
+
+function save(db, type) {
+  fs.mkdirSync(folder, { recursive: true });
+  const name = type + '-' + Date.now() + '.sqlite';
+  const final = path.join(folder, name);
+  const pending = final + '.tmp';
+  db.prepare('VACUUM INTO ?').run(pending);
+  if (!valid(pending)) throw new Error('Pemeriksaan cadangan gagal.');
+  fs.renameSync(pending, final);
+  lastError = null;
+  if (type === 'auto') {
+    const hours = new Set();
+    for (const item of list().filter(item => item.type === 'auto')) {
+      const hour = Math.floor(item.time / 3600000);
+      if (hours.has(hour) || hours.size >= 48) fs.unlinkSync(path.join(folder, item.name));
+      else hours.add(hour);
+    }
+  }
+  return name;
+}
+
+function start(db, app) {
+  let changes = -1;
+  let timer;
+  function automatic() {
+    clearTimeout(timer);
+    timer = null;
+    const total = db.prepare('SELECT total_changes()').pluck().get();
+    if (total === changes) return;
+    try {
+      save(db, 'auto');
+      changes = total;
+    } catch (error) {
+      lastError = 'Pencadangan gagal. Periksa ruang dan izin penyimpanan.';
+      console.error(error);
+    }
+  }
+  automatic();
+  setInterval(automatic, 3600000).unref();
+  app.use('/api', (req, res, next) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      res.on('finish', () => {
+        if (res.statusCode >= 400) return;
+        if (req.originalUrl === '/api/backups/restore') automatic();
+        else if (!timer) timer = setTimeout(automatic, 10000);
+      });
+    }
+    next();
+  });
+}
+
+function restore(db, name) {
+  if (!list().some(item => item.name === name)) throw Object.assign(new Error('Cadangan tidak ditemukan'), { status: 404 });
+  const file = path.join(folder, name);
+  if (!valid(file)) throw Object.assign(new Error('Cadangan rusak atau tidak kompatibel'), { status: 400 });
+  save(db, 'before');
+  db.prepare('ATTACH DATABASE ? AS snapshot').run(file);
+  try {
+    db.transaction(() => {
+      for (const table of [...tables].reverse()) db.exec('DELETE FROM main.' + table);
+      for (const table of tables) db.exec('INSERT INTO main.' + table + ' SELECT * FROM snapshot.' + table);
+      db.exec('DELETE FROM main.sqlite_sequence; INSERT INTO main.sqlite_sequence SELECT * FROM snapshot.sqlite_sequence');
+      if (db.pragma('main.foreign_key_check').length) throw new Error('Relasi data tidak valid.');
+    }).immediate();
+  } finally {
+    db.exec('DETACH DATABASE snapshot');
+  }
+}
+
+module.exports = { recover, start, save, restore, status: () => ({ copies: list(), recovered, lastError }) };

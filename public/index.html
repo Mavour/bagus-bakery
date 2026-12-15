@@ -6,30 +6,27 @@
   <title>Bagus Bakery</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=20260614-5">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=20261215-8">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar" aria-label="Navigasi desktop">
-      <a class="brand-mark" href="#dashboard" aria-label="Bagus Bakery">
-        <img src="/logo.png" alt="Bagus Bakery" class="logo-img sidebar-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block'">
-        <span class="logo-fallback" style="display:none;font-size:28px">🍪</span>
-      </a>
-      <nav class="sidebar-nav" id="sidebar-nav"></nav>
-      <div class="app-version">v1.0.0</div>
-    </aside>
-
-    <main class="main-content">
-      <header class="mobile-header">
+    <header class="masthead">
+      <div class="mast-inner">
         <a class="brand-mark" href="#dashboard" aria-label="Bagus Bakery">
-          <img src="/logo.png" alt="Bagus Bakery" class="logo-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='block'">
-          <span class="logo-fallback" style="display:none;font-size:28px">🍪</span>
+          <img src="/logo.png" alt="" class="logo-img">
+          <strong>Bagus Bakery</strong>
         </a>
-      </header>
+        <nav id="top-nav" aria-label="Navigasi desktop"></nav>
+        <span id="mobile-date"></span>
+      </div>
+    </header>
+    <main class="main-content">
       <section class="page-inner" id="app" aria-live="polite"></section>
+      <footer>Bagus Bakery · v1.0.0</footer>
     </main>
+    <nav id="more-nav" popover aria-label="Menu lainnya"></nav>
 
     <nav class="bottom-nav" id="bottom-nav" aria-label="Navigasi utama"></nav>
   </div>
@@ -38,13 +35,15 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-header">
         <h2 id="modal-title"></h2>
-        <button class="icon-button" id="modal-close" type="button" aria-label="Tutup">x</button>
+        <button class="icon-button" id="modal-close" type="button" aria-label="Tutup">×</button>
       </div>
       <div id="modal-body"></div>
     </div>
   </div>
 
+  <aside id="due-reminder" aria-live="polite" hidden></aside>
   <div class="toast-wrap" id="toast-wrap" aria-live="assertive"></div>
-  <script src="/app.js?v=20260614-4"></script>
+  <script src="/operations.js?v=20261215-6"></script>
+  <script src="/app.js?v=20261215-6"></script>
 </body>
 </html>

@@ -99,13 +99,12 @@ function loadEntries(limit) {
   `).all(limit).map(salePaymentRow);
   const expenses = db.prepare('SELECT * FROM expenses ORDER BY datetime(purchased_at) DESC, id DESC LIMIT ?').all(limit).map(expenseRow);
 
-  return [...manual, ...sales, ...expenses]
-    .sort((a, b) => new Date(b.date) - new Date(a.date))
-    .slice(0, limit);
+  const entries = [...manual, ...sales, ...expenses].sort((a, b) => new Date(b.date) - new Date(a.date));
+  return limit === -1 ? entries : entries.slice(0, limit);
 }
 
 router.get('/', (req, res) => {
-  const limit = Math.min(Number(req.query.limit || 500), 1000);
+  const limit = req.query.limit === 'all' ? -1 : Math.min(Number(req.query.limit || 500), 1000);
   const entries = loadEntries(limit);
   const manualIn = db.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM cash_transactions WHERE type = 'in'").get().total;
   const manualOut = db.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM cash_transactions WHERE type = 'out'").get().total;
