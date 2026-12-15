@@ -6,14 +6,16 @@ const folder = path.join(__dirname, 'backups');
 const tables = ['products', 'sales', 'sale_payments', 'expenses', 'cash_transactions',
   'profit_calculations', 'settings', 'ingredients', 'stock_movements'];
 const pattern = /^(auto|manual|before)-(\d{13})\.sqlite$/;
+const autoName = 'auto.sqlite';
 let recovered = null;
 let lastError = null;
 
 function list() {
   if (!fs.existsSync(folder)) return [];
-  return fs.readdirSync(folder).filter(name => pattern.test(name)).map(name => {
-    const [, type, timestamp] = pattern.exec(name);
-    return { name, type, time: Number(timestamp), bytes: fs.statSync(path.join(folder, name)).size };
+  return fs.readdirSync(folder).filter(name => name === autoName || pattern.test(name)).map(name => {
+    const info = fs.statSync(path.join(folder, name));
+    const [, type, timestamp] = pattern.exec(name) || [name, 'auto', info.mtimeMs];
+    return { name, type, time: Number(timestamp), bytes: info.size };
   }).sort((a, b) => b.time - a.time);
 }
 
@@ -60,19 +62,22 @@ function recover(file) {
 
 function save(db, type) {
   fs.mkdirSync(folder, { recursive: true });
-  const name = type + '-' + Date.now() + '.sqlite';
+  const name = type === 'auto' ? autoName : type + '-' + Date.now() + '.sqlite';
   const final = path.join(folder, name);
   const pending = final + '.tmp';
-  db.prepare('VACUUM INTO ?').run(pending);
-  if (!valid(pending)) throw new Error('Pemeriksaan cadangan gagal.');
-  fs.renameSync(pending, final);
+  // A stopped process may have left an unfinished copy. Keep the last good file until rename.
+  fs.rmSync(pending, { force: true });
+  try {
+    db.prepare('VACUUM INTO ?').run(pending);
+    if (!valid(pending)) throw new Error('Pemeriksaan cadangan gagal.');
+    fs.renameSync(pending, final);
+  } finally {
+    fs.rmSync(pending, { force: true });
+  }
   lastError = null;
   if (type === 'auto') {
-    const hours = new Set();
-    for (const item of list().filter(item => item.type === 'auto')) {
-      const hour = Math.floor(item.time / 3600000);
-      if (hours.has(hour) || hours.size >= 48) fs.unlinkSync(path.join(folder, item.name));
-      else hours.add(hour);
+    for (const item of list()) {
+      if (item.type === 'auto' && item.name !== autoName) fs.unlinkSync(path.join(folder, item.name));
     }
   }
   return name;
@@ -108,8 +113,12 @@ function start(db, app) {
   });
 }
 
-function restore(db, name) {
-  if (!list().some(item => item.name === name)) throw Object.assign(new Error('Cadangan tidak ditemukan'), { status: 404 });
+function restore(db, name, time) {
+  const copy = list().find(item => item.name === name);
+  if (!copy) throw Object.assign(new Error('Cadangan tidak ditemukan'), { status: 404 });
+  if (name === autoName && time !== copy.time) {
+    throw Object.assign(new Error('Cadangan otomatis sudah diperbarui. Muat ulang sebelum memulihkan.'), { status: 409 });
+  }
   const file = path.join(folder, name);
   if (!valid(file)) throw Object.assign(new Error('Cadangan rusak atau tidak kompatibel'), { status: 400 });
   save(db, 'before');

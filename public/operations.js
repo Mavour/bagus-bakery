@@ -159,7 +159,7 @@ async function renderBackups() {
   app.innerHTML = `
     <header class="page-tools"><h1 class="page-title">Cadangan Data</h1>
       <button class="btn" id="backup-now">${actions.add} Buat Cadangan</button></header>
-    <p class="page-subtitle">Cadangan lokal dibuat saat server mulai dan sekitar 10 detik setelah perubahan. Tersimpan satu versi per jam untuk 48 jam aktif terakhir.</p>
+    <p class="page-subtitle">Hanya cadangan otomatis terbaru yang disimpan. File diperbarui saat server mulai dan sekitar 10 detik setelah perubahan. Cadangan manual dan salinan sebelum pemulihan disimpan terpisah.</p>
     ${lastError ? `<p class="due-label urgent">${escapeHtml(lastError)}</p>` : ''}
     ${recovered ? `<p class="summary-box">Database dipulihkan otomatis dari cadangan ${timeLabel.format(recovered.time)}.</p>` : ''}
     <section class="section card panel">
@@ -196,7 +196,7 @@ async function renderBackups() {
         if (submit.disabled) return;
         submit.disabled = true;
         try {
-          await api('/api/backups/restore', { method: 'POST', body: JSON.stringify({ name: copy.name, confirmation: form.elements.confirmation.value }) });
+          await api('/api/backups/restore', { method: 'POST', body: JSON.stringify({ name: copy.name, time: copy.time, confirmation: form.elements.confirmation.value }) });
           closeModal();
           showToast('Data berhasil dipulihkan');
           await route();

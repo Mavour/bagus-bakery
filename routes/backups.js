@@ -15,7 +15,7 @@ router.get('/', (_req, res) => res.json(backups.status()));
 router.post('/', (_req, res) => res.status(201).json({ name: backups.save(db, 'manual') }));
 router.post('/restore', (req, res) => {
   if (req.body.confirmation !== 'PULIHKAN') return res.status(400).json({ error: 'Konfirmasi pemulihan diperlukan.' });
-  backups.restore(db, req.body.name);
+  backups.restore(db, req.body.name, req.body.time);
   res.json({ ok: true });
 });
 module.exports = router;

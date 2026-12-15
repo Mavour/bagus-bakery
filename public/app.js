@@ -230,22 +230,6 @@ async function refreshCommon() {
   }
 }
 
-function dashboardStats() {
-  const today = localDateKey();
-  const thisMonth = monthKey();
-  const todaysSales = state.sales.filter((sale) => String(sale.created_at).startsWith(today));
-  const monthSales = state.sales.filter((sale) => String(sale.created_at).startsWith(thisMonth));
-  const monthExpenses = state.expenses.filter((expense) => String(expense.purchased_at).startsWith(thisMonth));
-  const monthExpensesTotal = monthExpenses.reduce((sum, expense) => sum + expense.amount, 0);
-  return {
-    todayRevenue: todaysSales.reduce((sum, sale) => sum + paidAmount(sale), 0),
-    monthRevenue: monthSales.reduce((sum, sale) => sum + paidAmount(sale), 0),
-    monthExpensesTotal,
-    todayTransactions: todaysSales.length,
-    unpaidTotal: state.sales.reduce((sum, sale) => sum + remainingAmount(sale), 0)
-  };
-}
-
 function weeklyRevenue() {
   const labels = [];
   const values = [];
@@ -261,10 +245,13 @@ function weeklyRevenue() {
   return { labels, values };
 }
 
-function renderDashboard() {
+async function renderDashboard() {
+  const stock = await api('/api/stock').catch(() => null);
+  if (window.location.hash !== '#dashboard') return;
+  const low = stock?.items.filter(item => item.balance <= item.minimum).length;
   const stats = dashboardStats();
   const recentSales = state.sales.slice(0, 5);
-  const revenue = formatCurrency(stats.todayRevenue);
+  const balance = state.cash.summary.balance;
   app.innerHTML = `
     <header class="dash-heading">
       <div>
@@ -275,16 +262,26 @@ function renderDashboard() {
     </header>
     <div class="overview">
       <section class="daily-sales">
-        <p>Penjualan hari ini</p>
-        <strong class="${revenue.length > 8 ? 'long-amount' : ''}">${revenue}</strong>
-        <span class="daily-count"><span class="nav-icon">${icons.bill}</span>${stats.todayTransactions} transaksi hari ini</span>
+        <div class="segmented period-switch" role="group" aria-label="Periode omzet, laba, dan produk terlaris">
+          <button type="button" data-period="day">Hari Ini</button>
+          <button type="button" data-period="month">Bulan Ini</button>
+          <button type="button" data-period="all">All Time</button>
+        </div>
+        <div id="period-values"></div>
       </section>
       <div class="grid stats-grid">
-        ${statCard('Penjualan bulan ini', formatCurrency(stats.monthRevenue), false, icons.report)}
-        ${statCard('Persediaan masuk', formatCurrency(stats.monthExpensesTotal), stats.monthExpensesTotal > 0, icons.expense)}
-        ${statCard('Bon belum dibayar', formatCurrency(stats.unpaidTotal), stats.unpaidTotal > 0, icons.cash)}
+        <a href="#kas" aria-label="Saldo kas ${formatCurrency(balance)}">${statCard('Saldo kas', formatCurrency(balance), balance < 0, icons.cash)}</a>
+        <a href="#tagihan" aria-label="Piutang ${formatCurrency(stats.unpaidTotal)}">${statCard('Piutang', formatCurrency(stats.unpaidTotal), stats.unpaidTotal > 0, icons.bill)}</a>
+        <a href="#stok" aria-label="Stok menipis atau habis, ${low ?? 0} bahan">${statCard('Stok menipis / habis', !stock ? 'Cek stok' : stock.items.length ? low + ' bahan' : 'Belum diisi', low > 0, navItems.find(item => item.hash === '#stok').icon)}</a>
       </div>
     </div>
+    <div class="grid stats-grid business-summary">
+      ${statCard('Omzet bulan ini', formatCurrency(stats.month.revenue))}
+      ${statCard('Laba produksi bulan ini', profitText(stats.month.profit), stats.month.profit < 0)}
+      ${statCard('Laba produksi all time', profitText(stats.all.profit), stats.all.profit < 0)}
+      ${statCard('Belanja bulan ini', formatCurrency(stats.monthExpensesTotal))}
+    </div>
+    <p class="item-meta profit-note">Estimasi laba memakai biaya resep terbaru sesuai porsi yang dibayar. Omzet mengikuti tanggal penjualan.</p>
     <div class="dashboard-panels">
       <section class="section card panel chart-panel">
         <div class="section-header">
@@ -293,6 +290,15 @@ function renderDashboard() {
         <div class="chart-wrap"><canvas id="weekly-chart"></canvas></div>
       </section>
 
+      <section class="section card panel">
+        <div class="section-header"><h2>Estimasi Laba Produksi</h2><span class="badge">6 bulan</span></div>
+        <div class="profit-trend">${drawProfitTrend(stats.trend)}</div>
+        ${stats.trend.some(m => m.profit === null) ? '<a class="item-meta" href="#kalkulator">— Resep belum lengkap. Lengkapi di Kalkulator →</a>' : ''}
+      </section>
+      <section class="section card panel">
+        <div class="section-header"><h2>Produk Terlaris</h2><span class="badge" id="ranking-period"></span></div>
+        <div id="product-ranking"></div>
+      </section>
       <section class="section card panel recent">
         <div class="section-header">
           <h2>Transaksi Terbaru</h2>
@@ -305,6 +311,13 @@ function renderDashboard() {
     </div>
   `;
 
+  updateDashboardPeriod(stats);
+  app.querySelectorAll('[data-period]').forEach(button => {
+    button.onclick = () => {
+      dashboardPeriod = button.dataset.period;
+      updateDashboardPeriod(stats);
+    };
+  });
   app.querySelector('[data-action="new-sale"]').addEventListener('click', () => showSaleModal());
   setupSearch('dashboard-search', 'dashboard-sales', '.list-item');
   attachSaleActions();
@@ -2487,7 +2500,7 @@ async function route() {
       window.location.hash = '#dashboard';
       return;
     }
-    else renderDashboard();
+    else await renderDashboard();
   } catch (error) {
     app.innerHTML = emptyState(error.message);
     showToast(error.message, 'error');
