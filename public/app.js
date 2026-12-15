@@ -1565,8 +1565,10 @@ function renderCalculator() {
           <label for="calc-product">Pilih produk</label>
           <select id="calc-product" required>${productOptions()}</select>
         </div>
+        <p class="compact-title">Bahan dan kemasan</p>
         <div id="ingredient-list" class="form-grid"></div>
         <button class="btn secondary" type="button" id="add-ingredient">${actions.add} Tambah Bahan</button>
+        ${cakeFields()}
         <div class="grid two-col">
           <div class="field">
             <label for="extra-costs">Biaya tambahan</label>
@@ -1656,6 +1658,104 @@ function calcItem(calc) {
   `;
 }
 
+
+function cakeFields() {
+  return `
+    <section class="form-grid" data-cake-fields>
+      <h3 class="compact-title">Varian kue untuk hampers</h3>
+      <p class="item-meta">Pilih kue dari kalkulasi tersimpan. Biaya diambil dari modal produksi per kotak.</p>
+      <div class="form-grid" data-cake-list></div>
+      <button class="btn secondary" type="button" data-add-cake>${actions.add} Tambah Varian Kue</button>
+    </section>
+  `;
+}
+
+function setupCostRows(form, ingredientList, addButton, updateResult, calc) {
+  const cakeList = form.querySelector('[data-cake-list]');
+  const cakeSection = form.querySelector('[data-cake-fields]');
+  const recipes = new Map();
+  const latest = new Map();
+  for (const recipe of state.calculations) {
+    if (recipe.id === calc?.id || recipe.boxes_produced <= 0 || recipe.ingredients?.some(item => item.kind === 'cake')) continue;
+    const nameKey = recipe.product_name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
+    if (latest.has(nameKey)) continue;
+    const option = { name: recipe.product_name, cost: recipe.total_cost / recipe.boxes_produced };
+    latest.set(nameKey, option);
+    recipes.set(recipe.id, option);
+  }
+  for (const item of calc?.ingredients || []) {
+    if (item.kind === 'cake') recipes.set(item.recipe_id, { name: item.name, cost: item.unit_cost });
+  }
+
+  function removeRow(row) {
+    row.querySelector('.remove-ingredient').addEventListener('click', () => {
+      if (!window.confirm('Hapus komponen ini dari kalkulasi?')) return;
+      row.remove();
+      updateResult();
+    });
+  }
+
+  function addIngredient(item = {}) {
+    const row = document.createElement('div');
+    row.className = 'ingredient-row';
+    row.innerHTML = `
+      <label class="field">Nama bahan<input class="ingredient-name" value="${escapeHtml(item.name || '')}"></label>
+      <label class="field">Jumlah<input class="ingredient-quantity" placeholder="1 box" value="${escapeHtml(item.quantity || '')}"></label>
+      <label class="field">Biaya satu batch<input class="ingredient-price" type="number" min="0" value="${item.price || 0}" required></label>
+      <button class="icon-button remove-ingredient" type="button" aria-label="Hapus bahan">${actions.remove}</button>
+    `;
+    ingredientList.appendChild(row);
+    removeRow(row);
+    row.addEventListener('input', updateResult);
+  }
+
+  function addCake(item = {}) {
+    const row = document.createElement('div');
+    row.className = 'ingredient-row';
+    row.innerHTML = `
+      <label class="field">Varian kue
+        <select required>
+          <option value="">Pilih varian kue</option>
+          ${[...recipes].map(([id, recipe]) => `
+            <option value="${id}">${escapeHtml(recipe.name)} · ${formatCurrency(recipe.cost)}/kotak</option>
+          `).join('')}
+        </select>
+      </label>
+      <label class="field">Kotak per hampers<input type="number" min="1" step="1" value="${item.per_box || 1}" required></label>
+      <button class="icon-button remove-ingredient" type="button" aria-label="Hapus varian kue">${actions.remove}</button>
+    `;
+    if (item.recipe_id) row.querySelector('select').value = item.recipe_id;
+    cakeList.appendChild(row);
+    removeRow(row);
+    row.addEventListener('input', updateResult);
+  }
+
+  addButton.addEventListener('click', () => { addIngredient(); updateResult(); });
+  const addCakeButton = cakeSection.querySelector('[data-add-cake]');
+  addCakeButton.disabled = recipes.size === 0;
+  if (!recipes.size) cakeSection.querySelector('.item-meta').textContent = 'Simpan kalkulasi kue terlebih dahulu untuk memilih varian.';
+  addCakeButton.addEventListener('click', () => { addCake(); updateResult(); });
+  for (const item of calc?.ingredients || [{}]) {
+    if (item.kind === 'cake') addCake(item);
+    else addIngredient(item);
+  }
+
+  return boxesProduced => {
+    const manual = Array.from(ingredientList.children, row => ({
+      name: row.querySelector('.ingredient-name').value.trim(),
+      quantity: row.querySelector('.ingredient-quantity').value.trim(),
+      price: Number(row.querySelector('.ingredient-price').value || 0)
+    })).filter(item => item.name || item.quantity || item.price);
+    const cakes = Array.from(cakeList.children, row => {
+      const recipeId = Number(row.querySelector('select').value);
+      const perBox = Number(row.querySelector('input').value);
+      return { kind: 'cake', recipe_id: recipeId, per_box: perBox,
+        price: Math.round((recipes.get(recipeId)?.cost || 0) * perBox * boxesProduced) };
+    });
+    return [...manual, ...cakes];
+  };
+}
+
 function setupCalculatorForm() {
   const ingredientList = document.getElementById('ingredient-list');
   const addButton = document.getElementById('add-ingredient');
@@ -1663,47 +1763,12 @@ function setupCalculatorForm() {
   const sellingPrice = document.getElementById('selling-price');
   const form = document.getElementById('calc-form');
 
-  function addIngredient() {
-    const row = document.createElement('div');
-    row.className = 'ingredient-row';
-    row.innerHTML = `
-      <div class="field">
-        <label>Nama bahan</label>
-        <input class="ingredient-name" required>
-      </div>
-      <div class="field">
-        <label>Jumlah</label>
-        <input class="ingredient-quantity" placeholder="500 gram">
-      </div>
-      <div class="field">
-        <label>Harga</label>
-        <input class="ingredient-price" type="number" min="0" value="0" required>
-      </div>
-      <button class="icon-button remove-ingredient" type="button" aria-label="Hapus bahan">${actions.remove}</button>
-    `;
-    ingredientList.appendChild(row);
-    row.querySelectorAll('input').forEach((input) => input.addEventListener('input', updateResult));
-    row.querySelector('.remove-ingredient').addEventListener('click', () => {
-      if (!window.confirm('Hapus bahan ini dari kalkulasi?')) return;
-      row.remove();
-      if (!ingredientList.children.length) addIngredient();
-      updateResult();
-    });
-    updateResult();
-  }
-
-  function readIngredients() {
-    return Array.from(ingredientList.children).map((row) => ({
-      name: row.querySelector('.ingredient-name').value,
-      quantity: row.querySelector('.ingredient-quantity').value,
-      price: Number(row.querySelector('.ingredient-price').value || 0)
-    }));
-  }
+  const readIngredients = setupCostRows(form, ingredientList, addButton, updateResult);
 
   function calculationPayload() {
-    const ingredients = readIngredients();
     const extraCosts = Number(document.getElementById('extra-costs').value || 0);
     const boxesProduced = Number(document.getElementById('boxes-produced').value || 1);
+    const ingredients = readIngredients(boxesProduced);
     const selling = Number(sellingPrice.value || 0);
     const totalCost = ingredients.reduce((sum, item) => sum + item.price, 0) + extraCosts;
     const revenue = boxesProduced * selling;
@@ -1728,6 +1793,7 @@ function setupCalculatorForm() {
     document.getElementById('calc-result').innerHTML = `
       <div class="summary-line"><span>Total biaya produksi</span><strong>${formatCurrency(calc.totalCost)}</strong></div>
       <div class="summary-line"><span>Harga jual per kotak</span><strong>${formatCurrency(calc.selling_price_per_box)}</strong></div>
+      <div class="summary-line"><span>Biaya produksi per kotak</span><strong>${formatCurrency(calc.totalCost / calc.boxes_produced)}</strong></div>
       <div class="summary-line"><span>Hasil penjualan</span><strong>${formatCurrency(calc.revenue)}</strong></div>
       <div class="summary-line"><span>Untung per kotak</span><strong>${formatCurrency(calc.profitPerBox)}</strong></div>
       <div class="summary-line"><span>Untung per batch</span><strong>${formatCurrency(calc.profitBatch)}</strong></div>
@@ -1735,7 +1801,6 @@ function setupCalculatorForm() {
     `;
   }
 
-  addButton.addEventListener('click', addIngredient);
   productSelect.addEventListener('change', () => {
     const product = state.products.find((item) => String(item.id) === productSelect.value);
     sellingPrice.value = product?.price_per_box || 0;
@@ -1756,7 +1821,7 @@ function setupCalculatorForm() {
     }
   });
 
-  addIngredient();
+  updateResult();
 }
 
 function showProductModal(product) {
@@ -1801,8 +1866,10 @@ function showCalculationModal(calc) {
         <label for="edit-calc-product">Nama produk</label>
         <input id="edit-calc-product" required value="${escapeHtml(calc.product_name)}">
       </div>
-      <div id="edit-ingredient-list" class="form-grid"></div>
+      <p class="compact-title">Bahan dan kemasan</p>
+        <div id="edit-ingredient-list" class="form-grid"></div>
       <button class="btn secondary" type="button" id="edit-add-ingredient">${actions.add} Tambah Bahan</button>
+        ${cakeFields()}
       <div class="grid two-col">
         <div class="field">
           <label for="edit-extra-costs">Biaya tambahan</label>
@@ -1824,47 +1891,12 @@ function showCalculationModal(calc) {
 
   const ingredientList = document.getElementById('edit-ingredient-list');
 
-  function addIngredient(item = {}) {
-    const row = document.createElement('div');
-    row.className = 'ingredient-row';
-    row.innerHTML = `
-      <div class="field">
-        <label>Nama bahan</label>
-        <input class="ingredient-name" required value="${escapeHtml(item.name || '')}">
-      </div>
-      <div class="field">
-        <label>Jumlah</label>
-        <input class="ingredient-quantity" value="${escapeHtml(item.quantity || '')}" placeholder="500 gram">
-      </div>
-      <div class="field">
-        <label>Harga</label>
-        <input class="ingredient-price" type="number" min="0" value="${item.price || 0}" required>
-      </div>
-      <button class="icon-button remove-ingredient" type="button" aria-label="Hapus bahan">${actions.remove}</button>
-    `;
-    ingredientList.appendChild(row);
-    row.querySelectorAll('input').forEach((input) => input.addEventListener('input', updateResult));
-    row.querySelector('.remove-ingredient').addEventListener('click', () => {
-      if (!window.confirm('Hapus bahan ini dari kalkulasi?')) return;
-      row.remove();
-      if (!ingredientList.children.length) addIngredient();
-      updateResult();
-    });
-    updateResult();
-  }
-
-  function readIngredients() {
-    return Array.from(ingredientList.children).map((row) => ({
-      name: row.querySelector('.ingredient-name').value,
-      quantity: row.querySelector('.ingredient-quantity').value,
-      price: Number(row.querySelector('.ingredient-price').value || 0)
-    }));
-  }
+  const readIngredients = setupCostRows(document.getElementById('edit-calc-form'), ingredientList, document.getElementById('edit-add-ingredient'), updateResult, calc);
 
   function payload() {
-    const ingredients = readIngredients();
     const extraCosts = Number(document.getElementById('edit-extra-costs').value || 0);
     const boxesProduced = Number(document.getElementById('edit-boxes-produced').value || 1);
+    const ingredients = readIngredients(boxesProduced);
     const selling = Number(document.getElementById('edit-selling-price').value || 0);
     const totalCost = ingredients.reduce((sum, item) => sum + item.price, 0) + extraCosts;
     const revenue = boxesProduced * selling;
@@ -1887,6 +1919,7 @@ function showCalculationModal(calc) {
     const data = payload();
     document.getElementById('edit-calc-result').innerHTML = `
       <div class="summary-line"><span>Total biaya produksi</span><strong>${formatCurrency(data.totalCost)}</strong></div>
+      <div class="summary-line"><span>Biaya produksi per kotak</span><strong>${formatCurrency(data.totalCost / data.boxes_produced)}</strong></div>
       <div class="summary-line"><span>Hasil penjualan</span><strong>${formatCurrency(data.revenue)}</strong></div>
       <div class="summary-line"><span>Untung per kotak</span><strong>${formatCurrency(data.profitPerBox)}</strong></div>
       <div class="summary-line"><span>Untung per batch</span><strong>${formatCurrency(data.profitBatch)}</strong></div>
@@ -1894,7 +1927,6 @@ function showCalculationModal(calc) {
     `;
   }
 
-  document.getElementById('edit-add-ingredient').addEventListener('click', () => addIngredient());
   ['edit-extra-costs', 'edit-boxes-produced', 'edit-selling-price', 'edit-calc-product'].forEach((id) => {
     document.getElementById(id).addEventListener('input', updateResult);
   });
@@ -1910,7 +1942,7 @@ function showCalculationModal(calc) {
     }
   });
 
-  (calc.ingredients?.length ? calc.ingredients : [{}]).forEach(addIngredient);
+  updateResult();
 }
 
 async function deleteProduct(event) {
