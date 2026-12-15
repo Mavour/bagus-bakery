@@ -1086,6 +1086,20 @@ summary { cursor: pointer; }
 .overview .stats-grid > a { display: flex; flex: 1; min-height: 72px; }
 .overview .stats-grid > a:hover .stat-label { text-decoration: underline; }
 .overview .stats-grid > a + a { border-top: 1px solid var(--color-border); }
+.overview .stats-grid > .lifetime-profit {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 15px 0;
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: 14px;
+}
+.lifetime-profit strong { font-size: clamp(22px, 2vw, 30px); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.lifetime-profit small { font-size: 13px; color: var(--color-text-muted); font-weight: 500; }
+.period-profit span { display: block; margin-top: 4px; color: #ffdc9e; font-size: 14px; font-weight: 600; }
+.profit-warning { padding: 12px 16px; border-radius: 12px; background: #fff0d6; color: #764318; overflow-wrap: anywhere; }
+.profit-warning a { font-weight: 700; text-decoration: underline; }
 .business-summary .stat-label { font-size: 13px; }
 .business-summary .stat-value { font-size: clamp(16px, 10cqi, 23px); }
 .profit-note { margin: 10px 3px 0; }
@@ -1120,8 +1134,8 @@ summary { cursor: pointer; }
   background: #e1f3ea;
   color: #187454;
 }
-.overview a:nth-child(2) .nav-icon { background: #fff1d9; color: #ae5f16; }
-.overview a:nth-child(3) .nav-icon { background: #feeae5; color: #b74733; }
+.overview a[href="#tagihan"] .nav-icon { background: #fff1d9; color: #ae5f16; }
+.overview a[href="#stok"] .nav-icon { background: #feeae5; color: #b74733; }
 .dashboard-panels, #debt-search-results {
   display: grid;
   gap: 20px;

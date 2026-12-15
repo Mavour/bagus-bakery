@@ -6,17 +6,20 @@ function dashboardStats(now = new Date()) {
   const currentMonth = monthKey(now);
   const lastMonth = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
   const costs = new Map();
+  const productKey = name => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
   // Calculations arrive newest first, as in the monthly report.
   for (const recipe of state.calculations) {
-    if (!costs.has(recipe.product_name) && recipe.boxes_produced > 0) {
-      costs.set(recipe.product_name, recipe.total_cost / recipe.boxes_produced);
+    const key = productKey(recipe.product_name);
+    if (!costs.has(key) && recipe.boxes_produced > 0) {
+      costs.set(key, recipe.total_cost / recipe.boxes_produced);
     }
   }
 
   function summarize(sales) {
     let revenue = 0;
     let cost = 0;
-    let missing = false;
+    let covered = 0;
+    const missing = new Set();
     const products = new Map();
     for (const sale of sales) {
       const paid = paidAmount(sale);
@@ -26,13 +29,22 @@ function dashboardStats(now = new Date()) {
         const name = item.product_name;
         products.set(name, (products.get(name) || 0) + item.qty);
         if (!ratio) continue;
-        if (!costs.has(name)) missing = true;
-        else cost += costs.get(name) * item.qty * ratio;
+        const unitCost = costs.get(productKey(name));
+        if (unitCost === undefined) {
+          missing.add(name);
+          continue;
+        }
+        covered += item.price_per_box * item.qty * ratio;
+        cost += unitCost * item.qty * ratio;
       }
     }
+    const basis = missing.size ? covered : revenue;
+    const profit = basis - cost;
     return {
       revenue, transactions: sales.length,
-      profit: missing ? null : Math.round(revenue - cost),
+      profit: missing.size && !covered ? null : Math.round(profit),
+      margin: basis > 0 ? (profit / basis * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '%' : '—',
+      missing: [...missing],
       products: [...products].sort((a, b) => b[1] - a[1]).slice(0, 5)
     };
   }
@@ -51,9 +63,10 @@ function dashboardStats(now = new Date()) {
   const trend = Array.from({ length: 6 }, (_, i) => {
     const date = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
     const key = monthKey(date);
+    const period = i === 5 ? month : summarize(sales.filter(s => s.created_at.startsWith(key)));
     return {
       label: date.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }),
-      profit: i === 5 ? month.profit : summarize(sales.filter(s => s.created_at.startsWith(key))).profit
+      profit: period.missing.length ? null : period.profit
     };
   });
   return {
@@ -64,8 +77,9 @@ function dashboardStats(now = new Date()) {
   };
 }
 
-function profitText(amount) {
-  return amount === null ? 'Resep belum lengkap' : formatCurrency(amount);
+function profitText(period) {
+  if (period.profit === null) return 'Resep belum lengkap';
+  return formatCurrency(period.profit) + (period.missing.length ? ' (sebagian)' : '');
 }
 
 function updateDashboardPeriod(stats) {
@@ -89,7 +103,7 @@ function updateDashboardPeriod(stats) {
     <div class="daily-count">${current.transactions} transaksi${comparison ? ' · ' + comparison : ''}</div>
     <div class="period-profit">
       <p>Estimasi laba produksi</p>
-      ${current.profit === null ? '<a href="#kalkulator">Lengkapi resep →</a>' : `<b>${formatCurrency(current.profit)}</b>`}
+      ${current.profit === null ? '<a href="#kalkulator">Lengkapi resep →</a>' : `<b>${profitText(current)}</b><span>Margin ${current.margin}</span>`}
     </div>`;
   const labels = { day: 'Hari ini', month: 'Bulan ini', all: 'Semua waktu' };
   document.getElementById('ranking-period').textContent = labels[dashboardPeriod];

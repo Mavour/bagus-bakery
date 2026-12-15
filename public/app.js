@@ -270,6 +270,11 @@ async function renderDashboard() {
         <div id="period-values"></div>
       </section>
       <div class="grid stats-grid">
+        <a class="lifetime-profit" href="#kalkulator">
+          <span>${stats.all.missing.length ? 'Laba produksi' : 'Total laba produksi'} · All Time</span>
+          <strong>${profitText(stats.all)}</strong>
+          <small>Margin ${stats.all.margin} · ${stats.all.transactions} transaksi</small>
+        </a>
         <a href="#kas" aria-label="Saldo kas ${formatCurrency(balance)}">${statCard('Saldo kas', formatCurrency(balance), balance < 0, icons.cash)}</a>
         <a href="#tagihan" aria-label="Piutang ${formatCurrency(stats.unpaidTotal)}">${statCard('Piutang', formatCurrency(stats.unpaidTotal), stats.unpaidTotal > 0, icons.bill)}</a>
         <a href="#stok" aria-label="Stok menipis atau habis, ${low ?? 0} bahan">${statCard('Stok menipis / habis', !stock ? 'Cek stok' : stock.items.length ? low + ' bahan' : 'Belum diisi', low > 0, navItems.find(item => item.hash === '#stok').icon)}</a>
@@ -277,11 +282,12 @@ async function renderDashboard() {
     </div>
     <div class="grid stats-grid business-summary">
       ${statCard('Omzet bulan ini', formatCurrency(stats.month.revenue))}
-      ${statCard('Laba produksi bulan ini', profitText(stats.month.profit), stats.month.profit < 0)}
-      ${statCard('Laba produksi all time', profitText(stats.all.profit), stats.all.profit < 0)}
+      ${statCard('Laba produksi bulan ini', profitText(stats.month), stats.month.profit < 0)}
+      ${statCard(stats.month.missing.length ? 'Margin sebagian bulan ini' : 'Margin bulan ini', stats.month.margin, stats.month.profit < 0)}
       ${statCard('Belanja bulan ini', formatCurrency(stats.monthExpensesTotal))}
     </div>
-    <p class="item-meta profit-note">Estimasi laba memakai biaya resep terbaru sesuai porsi yang dibayar. Omzet mengikuti tanggal penjualan.</p>
+    <p class="item-meta profit-note">Laba diperkirakan dari harga jual aktual dan biaya resep terbaru, sesuai porsi yang dibayar. Omzet mengikuti tanggal penjualan.</p>
+    ${stats.all.missing.length ? `<p class="profit-warning">Laba dan margin belum mencakup ${stats.all.missing.map(escapeHtml).join(', ')}. <a href="#kalkulator">Lengkapi resep →</a></p>` : ''}
     <div class="dashboard-panels">
       <section class="section card panel chart-panel">
         <div class="section-header">
