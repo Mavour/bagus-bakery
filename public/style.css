@@ -1413,16 +1413,20 @@ summary { cursor: pointer; }
   #calc-form .ingredient-row:not(.cake-row) > :first-child { grid-column: 1 / -1; }
 }
 
-[data-cake-fields]:not([hidden]) { min-width: 0; }
+[data-cake-fields]:not([hidden]), [data-cake-list] { min-width: 0; gap: 8px; }
+[data-cake-fields] > [data-add-cake] { justify-self: start; }
 .ingredient-row.cake-row {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 76px auto;
   align-items: end;
-  gap: 8px 12px;
+  gap: 4px 8px;
+  padding: 8px;
   min-width: 0;
 }
-.cake-row > .field:first-child { grid-column: 1 / -1; }
+.ingredient-row.cake-row > .cake-choice { grid-column: 1; }
 .cake-row select { width: 100%; min-width: 0; text-overflow: ellipsis; }
-.cake-row .cake-unit-cost { align-self: center; margin: 0; }
+.cake-row .cake-quantity { gap: 3px; font-size: 12px; }
+.cake-row .cake-unit-cost { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+.cake-row .cake-unit-cost:empty { grid-row: 1; position: absolute; }
 .calculation-row { flex-wrap: wrap; align-items: center; }
 .calculation-amounts {
   display: grid;
@@ -1441,8 +1445,7 @@ summary { cursor: pointer; }
 .calculation-amounts dt { color: var(--color-text-muted); font-size: 12px; }
 .calculation-amounts dd { margin: 3px 0 0; font-weight: 700; }
 @media (max-width: 420px) {
-  .ingredient-row.cake-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .cake-row .cake-unit-cost { grid-column: 1 / -1; }
+  .ingredient-row.cake-row { grid-template-columns: minmax(0, 1fr) 60px auto; }
   .calculation-row > div, .calculation-amounts { width: 100%; }
 }
 

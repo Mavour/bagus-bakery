@@ -1671,8 +1671,7 @@ function calcItem(calc) {
 function cakeFields() {
   return `
     <section class="form-grid" data-cake-fields hidden>
-      <h3 class="compact-title">Varian kue untuk hampers</h3>
-      <p class="item-meta">Pilih kue dari kalkulasi tersimpan. Biaya diambil dari modal produksi per kotak.</p>
+      <h3 class="compact-title">Isi hampers</h3>
       <div class="form-grid" data-cake-list></div>
       <button class="btn secondary" type="button" data-add-cake>${actions.add} Tambah Varian Kue</button>
     </section>
@@ -1723,24 +1722,24 @@ function setupCostRows(form, ingredientList, addButton, updateResult, productFie
     const row = document.createElement('div');
     row.className = 'ingredient-row cake-row';
     row.innerHTML = `
-      <label class="field">Varian kue
-        <select required>
+      <div class="field cake-choice">
+        <select aria-label="Varian kue" required>
           <option value="">Pilih varian kue</option>
           ${[...recipes].map(([id, recipe]) => `
             <option value="${id}">${escapeHtml(recipe.name)}</option>
           `).join('')}
         </select>
-      </label>
-      <p class="item-meta cake-unit-cost" aria-live="polite"></p>
-      <label class="field">Kotak per hampers<input type="number" min="1" step="1" value="${item.per_box || 1}" required></label>
+      </div>
+      <label class="field cake-quantity"><span>Kotak</span><input type="number" aria-label="Kotak per hampers" min="1" step="1" value="${item.per_box || 1}" required></label>
       <button class="icon-button remove-ingredient" type="button" aria-label="Hapus varian kue">${actions.remove}</button>
+      <p class="item-meta cake-unit-cost" aria-live="polite"></p>
     `;
     const select = row.querySelector('select');
     const costLabel = row.querySelector('.cake-unit-cost');
     if (item.recipe_id) select.value = item.recipe_id;
     function showUnitCost() {
       const recipe = recipes.get(Number(select.value));
-      costLabel.textContent = recipe ? `Modal per kotak ${formatCurrency(recipe.cost)}` : '';
+      costLabel.textContent = recipe ? `Modal ${formatCurrency(recipe.cost)}/kotak` : '';
     }
     select.addEventListener('change', showUnitCost);
     showUnitCost();
@@ -1752,7 +1751,7 @@ function setupCostRows(form, ingredientList, addButton, updateResult, productFie
   addButton.addEventListener('click', () => { addIngredient(); updateResult(); });
   const addCakeButton = cakeSection.querySelector('[data-add-cake]');
   addCakeButton.disabled = recipes.size === 0;
-  if (!recipes.size) cakeSection.querySelector('.item-meta').textContent = 'Simpan kalkulasi kue terlebih dahulu untuk memilih varian.';
+  if (!recipes.size) cakeList.textContent = 'Simpan kalkulasi kue terlebih dahulu untuk memilih varian.';
   addCakeButton.addEventListener('click', () => { addCake(); updateResult(); });
   for (const item of calc?.ingredients || [{}]) {
     if (item.kind === 'cake') addCake(item);
