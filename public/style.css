@@ -1497,6 +1497,10 @@ summary { cursor: pointer; }
 .stock-layout .list-row { flex-wrap: wrap; }
 .stock-layout .badge { white-space: normal; }
 .backup-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+@media (max-width: 580px) {
+  .backup-row { grid-template-columns: minmax(0, 1fr); }
+  .backup-row .btn { flex: 1; }
+}
 .report-charts { margin-top: 20px; }
 .report-charts .panel { padding: 20px; }
 #revenue-bars { display: grid; gap: 16px; margin: 22px 0; font-size: 14px; font-variant-numeric: tabular-nums; }

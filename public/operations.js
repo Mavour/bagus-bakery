@@ -190,58 +190,94 @@ function stockForm(type, item, cake = false) {
 }
 
 async function renderBackups() {
-  const { copies, lastError, recovered } = await api('/api/backups');
+  const { copies, lastError, recovered, configured } = await api('/api/backups');
   if (location.hash !== '#cadangan') return;
-  const labels = { auto: 'Otomatis', manual: 'Manual', before: 'Sebelum pemulihan' };
+  const labels = { auto: 'Otomatis', daily: 'Harian', weekly: 'Mingguan', manual: 'Manual', before: 'Sebelum pemulihan' };
+  const clock = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Makassar', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+  const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  const disabled = secure && configured ? '' : 'disabled';
+  const latest = copies.find(copy => copy.type === 'auto');
   app.innerHTML = `
     <header class="page-tools"><h1 class="page-title">Cadangan Data</h1>
-      <button class="btn" id="backup-now">${actions.add} Buat Cadangan</button></header>
-    <p class="page-subtitle">Hanya cadangan otomatis terbaru yang disimpan. File diperbarui saat server mulai dan sekitar 10 detik setelah perubahan. Cadangan manual dan salinan sebelum pemulihan disimpan terpisah.</p>
-    ${lastError ? `<p class="due-label urgent">${escapeHtml(lastError)}</p>` : ''}
-    ${recovered ? `<p class="summary-box">Database dipulihkan otomatis dari cadangan ${timeLabel.format(recovered.time)}.</p>` : ''}
+      <button class="btn" id="backup-now" ${disabled}>${actions.add} Buat Cadangan</button></header>
+    <p class="page-subtitle">Otomatis sekitar 10 detik setelah perubahan. Disimpan juga 7 cadangan harian dan 4 mingguan setiap Senin. Semua waktu dalam WITA.</p>
+    <div class="section card panel">
+      <strong>Cadangan otomatis terakhir</strong>
+      <p class="item-meta">${latest ? clock.format(latest.time) + ' WITA' : 'Belum tersedia'}</p>
+      ${lastError ? `<p class="due-label urgent">${escapeHtml(lastError)}</p>` : ''}
+      ${recovered ? `<p class="item-meta">Data dipulihkan otomatis dari cadangan ${clock.format(recovered.time)}.</p>` : ''}
+      ${!configured ? '<p class="due-label urgent">Kata sandi cadangan belum diatur di server.</p>' : ''}
+      ${!secure ? '<p class="due-label urgent">Mode lihat saja. Buka lewat HTTPS atau localhost untuk membuat, mengunduh, atau memulihkan cadangan.</p>' : ''}
+    </div>
     <section class="section card panel">
-      <div class="section-header"><h2>Riwayat cadangan</h2></div>
+      <div class="section-header"><h2>Riwayat cadangan</h2>
+        <button class="btn compact secondary" id="reload-copies">Perbarui</button></div>
       <div id="backup-list">
       ${copies.map((copy, i) => `
         <div class="list-item backup-row">
-          <div><strong>${timeLabel.format(copy.time)}</strong>
+          <div><strong>${clock.format(copy.time)}</strong>
             <p class="item-meta">${labels[copy.type]} · ${stockNumber.format(Math.ceil(copy.bytes / 1024))} KB</p></div>
-          <button class="btn secondary" data-restore="${i}">Pulihkan</button>
+          <div class="button-row">
+            <button class="btn compact" data-download="${i}" ${disabled}>${actions.incoming} Unduh</button>
+            <button class="btn compact secondary" data-restore="${i}" ${disabled}>Pulihkan</button>
+          </div>
         </div>`).join('') || emptyState('Belum ada cadangan.')}
       </div>
     </section>`;
   paginate(document.getElementById('backup-list'), '.backup-row');
-  document.getElementById('backup-now').onclick = async event => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    try {
-      await api('/api/backups', { method: 'POST', body: '{}' });
-      showToast('Cadangan berhasil dibuat');
-      await renderBackups();
-    } catch (error) { button.disabled = false; showToast(error.message, 'error'); }
-  };
-  app.querySelectorAll('[data-restore]').forEach(button => {
-    button.onclick = () => {
-      const copy = copies[Number(button.dataset.restore)];
-      openModal('Pulihkan data?', `
-        <form class="form-grid">
-          <div>Semua data toko akan diganti dengan versi <strong>${timeLabel.format(copy.time)}</strong>. Data saat ini dicadangkan terlebih dahulu.</div>
-          <label class="field">Ketik PULIHKAN untuk melanjutkan<input name="confirmation" required pattern="PULIHKAN" autocomplete="off"></label>
-          <button class="btn danger" type="submit">Pulihkan data</button>
-        </form>`);
-      modalBody.querySelector('form').onsubmit = async event => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const submit = form.querySelector('button');
-        if (submit.disabled) return;
-        submit.disabled = true;
-        try {
-          await api('/api/backups/restore', { method: 'POST', body: JSON.stringify({ name: copy.name, time: copy.time, confirmation: form.elements.confirmation.value }) });
-          closeModal();
-          showToast('Data berhasil dipulihkan');
-          await route();
-        } catch (error) { submit.disabled = false; showToast(error.message, 'error'); }
-      };
-    };
+  document.getElementById('reload-copies').onclick = () => renderBackups().catch(error => showToast(error.message, 'error'));
+  document.getElementById('backup-now').onclick = () => backupForm('create');
+  app.querySelectorAll('[data-download],[data-restore]').forEach(button => {
+    const action = button.hasAttribute('data-download') ? 'download' : 'restore';
+    button.onclick = () => backupForm(action, copies[Number(button.dataset[action])]);
   });
+
+  function backupForm(action, copy) {
+    const restore = action === 'restore';
+    const title = { create: 'Buat cadangan', download: 'Unduh cadangan', restore: 'Pulihkan data' }[action];
+    openModal(title, `
+      <form class="form-grid">
+        ${copy ? `<strong>${labels[copy.type]} · ${clock.format(copy.time)} WITA</strong>` : ''}
+        ${restore ? '<p>Semua data toko akan diganti dengan versi ini. Salinan data saat ini disimpan terlebih dahulu.</p>' : ''}
+        ${action === 'download' ? '<p class="item-meta">File SQLite berisi seluruh data toko. Simpan di tempat aman.</p>' : ''}
+        <label class="field">Kata sandi cadangan<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
+        ${restore ? '<label class="field">Ketik PULIHKAN untuk melanjutkan<input name="confirmation" required pattern="PULIHKAN" autocomplete="off"></label>' : ''}
+        <button class="btn ${restore ? 'danger' : ''}" type="submit">${title}</button>
+      </form>`);
+    modalBody.querySelector('form').onsubmit = async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector('button');
+      if (submit.disabled) return;
+      submit.disabled = true;
+      const body = JSON.stringify({ ...Object.fromEntries(new FormData(form)), name: copy?.name, time: copy?.time });
+      form.elements.password.value = '';
+      try {
+        if (action === 'download') {
+          const response = await fetch('/api/backups/download', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body
+          });
+          if (!response.ok) throw new Error((await response.json()).error || 'Unduhan gagal.');
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(await response.blob());
+          link.download = 'bagus-bakery-' + copy.type + '-' + Math.floor(copy.time) + '.sqlite';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        } else {
+          await api(restore ? '/api/backups/restore' : '/api/backups', { method: 'POST', body });
+        }
+        if (form.isConnected) closeModal();
+        showToast(restore ? 'Data berhasil dipulihkan' : action === 'download' ? 'Unduhan dimulai' : 'Cadangan berhasil dibuat');
+        if (restore) await route();
+        else if (action === 'create') await renderBackups();
+      } catch (error) {
+        submit.disabled = false;
+        showToast(error.message, 'error');
+      }
+    };
+  }
 }

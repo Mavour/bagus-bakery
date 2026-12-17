@@ -7,5 +7,7 @@ database/*.sqlite-wal
 
 *.log
 .env
+.backup-password
+.backup-password.tmp
 database/backups/
 database/*.recovering

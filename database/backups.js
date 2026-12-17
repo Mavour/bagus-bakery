@@ -5,14 +5,15 @@ const Database = require('better-sqlite3');
 const folder = path.join(__dirname, 'backups');
 const tables = ['products', 'sales', 'sale_payments', 'expenses', 'cash_transactions',
   'profit_calculations', 'settings', 'ingredients', 'stock_movements'];
-const pattern = /^(auto|manual|before)-(\d{13})\.sqlite$/;
+const pattern = /^(auto|manual|before|daily|weekly)-(\d{13})\.sqlite$/;
 const autoName = 'auto.sqlite';
 let recovered = null;
 let lastError = null;
 
 function list() {
   if (!fs.existsSync(folder)) return [];
-  return fs.readdirSync(folder).filter(name => name === autoName || pattern.test(name)).map(name => {
+  return fs.readdirSync(folder, { withFileTypes: true }).filter(entry => entry.isFile() &&
+    (entry.name === autoName || pattern.test(entry.name))).map(({ name }) => {
     const info = fs.statSync(path.join(folder, name));
     const [, type, timestamp] = pattern.exec(name) || [name, 'auto', info.mtimeMs];
     return { name, type, time: Number(timestamp), bytes: info.size };
@@ -60,9 +61,9 @@ function recover(file) {
   console.warn('Database dipulihkan dari', copy.name, 'File lama disimpan di', archive);
 }
 
-function save(db, type) {
+function save(db, type, now = Date.now()) {
   fs.mkdirSync(folder, { recursive: true });
-  const name = type === 'auto' ? autoName : type + '-' + Date.now() + '.sqlite';
+  const name = type === 'auto' ? autoName : type + '-' + now + '.sqlite';
   const final = path.join(folder, name);
   const pending = final + '.tmp';
   // A stopped process may have left an unfinished copy. Keep the last good file until rename.
@@ -74,13 +75,25 @@ function save(db, type) {
   } finally {
     fs.rmSync(pending, { force: true });
   }
-  lastError = null;
   if (type === 'auto') {
     for (const item of list()) {
       if (item.type === 'auto' && item.name !== autoName) fs.unlinkSync(path.join(folder, item.name));
     }
   }
   return name;
+}
+
+// Makassar is UTC+8 year-round. The Unix epoch began on a Thursday.
+function rotate(db, now = Date.now()) {
+  const day = time => Math.floor((time + 8 * 3600000) / 86400000);
+  const week = time => Math.floor((day(time) + 3) / 7);
+  const copies = list();
+  for (const [type, period, keep] of [['daily', day, 7], ['weekly', week, 4]]) {
+    const history = copies.filter(copy => copy.type === type);
+    const due = !history.some(copy => period(copy.time) === period(now));
+    if (due) save(db, type, now);
+    for (const old of history.slice(due ? keep - 1 : keep)) fs.unlinkSync(path.join(folder, old.name));
+  }
 }
 
 function start(db, app) {
@@ -90,17 +103,20 @@ function start(db, app) {
     clearTimeout(timer);
     timer = null;
     const total = db.prepare('SELECT total_changes()').pluck().get();
-    if (total === changes) return;
     try {
-      save(db, 'auto');
-      changes = total;
+      if (total !== changes) {
+        save(db, 'auto');
+        changes = total;
+      }
+      rotate(db);
+      lastError = null;
     } catch (error) {
       lastError = 'Pencadangan gagal. Periksa ruang dan izin penyimpanan.';
       console.error(error);
     }
   }
   automatic();
-  setInterval(automatic, 3600000).unref();
+  setInterval(automatic, 60000).unref();
   app.use('/api', (req, res, next) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       res.on('finish', () => {
@@ -113,7 +129,7 @@ function start(db, app) {
   });
 }
 
-function restore(db, name, time) {
+function resolveCopy(name, time) {
   const copy = list().find(item => item.name === name);
   if (!copy) throw Object.assign(new Error('Cadangan tidak ditemukan'), { status: 404 });
   if (name === autoName && time !== copy.time) {
@@ -121,6 +137,11 @@ function restore(db, name, time) {
   }
   const file = path.join(folder, name);
   if (!valid(file)) throw Object.assign(new Error('Cadangan rusak atau tidak kompatibel'), { status: 400 });
+  return file;
+}
+
+function restore(db, name, time) {
+  const file = resolveCopy(name, time);
   save(db, 'before');
   db.prepare('ATTACH DATABASE ? AS snapshot').run(file);
   try {
@@ -143,4 +164,4 @@ function restore(db, name, time) {
   }
 }
 
-module.exports = { recover, start, save, restore, status: () => ({ copies: list(), recovered, lastError }) };
+module.exports = { recover, start, save, rotate, resolveCopy, restore, status: () => ({ copies: list(), recovered, lastError }) };
