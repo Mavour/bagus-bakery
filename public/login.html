@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · Bagus Bakery</title>
+  <meta name="theme-color" content="#104e40">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bagus Bakery">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1">
+  <link rel="stylesheet" href="/login.css">
+</head>
+<body>
+  <main>
+    <section class="art" aria-label="Bagus Bakery">
+      <div class="sun"></div>
+      <div class="wordmark">Bagus<span>Bakery</span></div>
+      <img class="breads" src="/breads.svg" alt="">
+    </section>
+    <section class="panel">
+      <form action="/api/login" method="post">
+        <img class="logo" src="/logo.png" alt="Bagus Bakery">
+        <h1>Selamat datang</h1>
+        <p>Masuk untuk mengelola Bagus Bakery.</p>
+        <label for="username">Nama pengguna</label>
+        <div class="field">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2c0-6 16-6 16 0v2"/></svg>
+          <input name="username" id="username" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Nama pengguna">
+        </div>
+        <label for="password">Kata sandi</label>
+        <div class="field">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>
+          <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Kata sandi">
+          <button type="button" id="reveal" aria-label="Tampilkan kata sandi" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+          </button>
+        </div>
+        <p role="alert" id="error"></p>
+        <button type="submit">Masuk <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+      </form>
+    </section>
+  </main>
+  <script src="/login.js"></script>
+</body>
+</html>

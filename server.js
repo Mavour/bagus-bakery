@@ -16,6 +16,10 @@ const port = Number(process.env.PORT || 5055);
 initDatabase();
 
 app.use(express.json({ limit: '1mb' }));
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, app: 'bagus-bakery' });
+});
+app.use(require('./routes/auth'));
 app.use(express.static(path.join(__dirname, 'public')));
 
 require('./database/backups').start(db, app);
@@ -29,13 +33,9 @@ app.use('/api/cash', cashRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/settings', settingsRouter);
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, app: 'bagus-bakery' });
-});
-
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api')) return next();
-  return res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  return res.redirect('/');
 });
 
 app.use((_req, res) => {

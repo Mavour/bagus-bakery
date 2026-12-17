@@ -157,6 +157,7 @@ async function api(path, options = {}) {
   });
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await response.json() : await response.text();
+  if (response.status === 401 && data.code === 'LOGIN_REQUIRED') window.location.replace('/');
   if (!response.ok) {
     throw new Error(data.error || 'Permintaan gagal');
   }
@@ -204,8 +205,17 @@ function renderShell() {
       </a>
     `;
   });
-  topNav.innerHTML = links.join('');
-  moreNav.innerHTML = links.slice(4).join('');
+  const logout = `<button class="logout" type="button">${buttonIcon('M10 4H4v16h6M9 12h12m-5-5 5 5-5 5')} Keluar</button>`;
+  topNav.innerHTML = links.join('') + logout;
+  moreNav.innerHTML = links.slice(4).join('') + logout;
+  document.querySelectorAll('.logout').forEach(button => {
+    button.onclick = async () => {
+      try {
+        await api('/api/logout', { method: 'POST', body: '{}' });
+        window.location.replace('/');
+      } catch (error) { showToast(error.message, 'error'); }
+    };
+  });
   const moreActive = navItems.slice(4).some(item => item.hash === current);
   bottomNav.innerHTML = links.slice(0, 4).join('') + `
     <button type="button" class="${moreActive ? 'active' : ''}" popovertarget="more-nav">
@@ -2179,5 +2189,8 @@ async function route() {
 window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0);
   route();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) window.location.reload();
 });
 route();

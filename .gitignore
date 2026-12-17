@@ -9,5 +9,7 @@ database/*.sqlite-wal
 .env
 .backup-password
 .backup-password.tmp
+.login-password
+.login-password.tmp
 database/backups/
 database/*.recovering

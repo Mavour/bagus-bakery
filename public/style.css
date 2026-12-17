@@ -905,6 +905,12 @@ tr:last-child td {
   overflow-wrap: anywhere;
 }
 #top-nav a:hover, #more-nav a:hover { background: var(--color-bg); }
+.logout {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  border: 0; border-top: 1px solid var(--color-border);
+  background: transparent; color: #a63b2a; font-weight: 700; cursor: pointer;
+}
+.logout:hover { background: #fff2ec; }
 #top-nav a.active, #more-nav a.active {
   color: white;
   background: var(--color-primary);
