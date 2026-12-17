@@ -13,6 +13,7 @@ router.get('/export/all', (_req, res) => {
     products: db.prepare('SELECT * FROM products ORDER BY name').all(),
     sales: db.prepare('SELECT * FROM sales ORDER BY datetime(created_at) DESC').all(),
     ingredients: db.prepare('SELECT * FROM ingredients').all(),
+    recipes: db.prepare('SELECT * FROM recipes').all(),
     stock_movements: db.prepare('SELECT * FROM stock_movements ORDER BY id DESC').all(),
     sale_payments: db.prepare('SELECT * FROM sale_payments ORDER BY paid_at DESC, id DESC').all(),
     expenses: db.prepare('SELECT * FROM expenses ORDER BY datetime(purchased_at) DESC, id DESC').all(),
@@ -51,7 +52,9 @@ router.post('/reset-data', (req, res, next) => {
     }
     const reset = db.transaction(() => {
       db.prepare('DELETE FROM stock_movements').run();
+      db.prepare('DELETE FROM recipes').run();
       db.prepare('DELETE FROM ingredients').run();
+      db.prepare('UPDATE products SET stock=0').run();
       db.prepare('DELETE FROM sales').run();
       db.prepare('DELETE FROM expenses').run();
       db.prepare('DELETE FROM cash_transactions').run();

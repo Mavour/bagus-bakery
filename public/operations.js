@@ -64,8 +64,38 @@ function drawRevenueBars(year, month) {
     </div>`).join('');
 }
 
+function renderCakeStock() {
+  app.innerHTML = `
+    <header class="page-tools"><h1 class="page-title">Stok Kue</h1>
+      <button class="btn" id="new-cake">${actions.add} Tambah Produk</button>
+    </header>
+    <p class="page-subtitle">Gunakan Masuk untuk stok awal dan hasil produksi. Penjualan otomatis mengurangi stok. Gunakan Keluar untuk kue rusak atau keperluan lain.</p>
+    <section class="catalog">
+      <div class="section-header"><h2>Siap dijual <span class="badge">${stockNumber.format(state.products.reduce((sum, p) => sum + p.stock, 0))} kotak</span></h2>
+        ${searchControl('cake-search', 'Cari kue')}
+      </div>
+      <div class="catalog-grid" id="cake-list">${state.products.map(p => `
+        <article class="catalog-card">
+          <div class="list-row">
+            <div><p class="item-title">${escapeHtml(p.name)}</p>
+              <p class="item-meta">${formatCurrency(p.price_per_box)} / kotak</p></div>
+            <span class="badge ${p.stock ? 'success' : 'danger'}">${p.stock ? stockNumber.format(p.stock) + ' kotak' : 'Habis'}</span>
+          </div>
+          <div class="button-row">
+            <button class="btn compact" data-cake="in" data-id="${p.id}">${actions.incoming} Masuk</button>
+            <button class="btn compact secondary" data-cake="out" data-id="${p.id}" ${p.stock ? '' : 'disabled'}>${actions.outgoing} Keluar</button>
+          </div>
+        </article>`).join('') || emptyState('Tambahkan produk kue terlebih dahulu.')}</div>
+    </section>`;
+  setupSearch('cake-search', 'cake-list', '.catalog-card');
+  document.getElementById('new-cake').onclick = () => showProductModal();
+  app.querySelectorAll('[data-cake]').forEach(button => {
+    button.onclick = () => stockForm(button.dataset.cake, state.products.find(p => p.id === Number(button.dataset.id)), true);
+  });
+}
+
 async function renderStock() {
-  const { items, movements } = await api('/api/stock');
+  const { items, movements } = await api('/api/stock?history=all');
   if (location.hash !== '#stok') return;
   const low = items.filter(item => item.balance <= item.minimum);
   const stockText = (qty, unit) => stockNumber.format(qty) + ' ' + escapeHtml(unit);
@@ -73,7 +103,8 @@ async function renderStock() {
     <header class="page-tools"><h1 class="page-title">Stok Bahan</h1>
       <button class="btn" id="new-material">${actions.add} Tambah Bahan</button>
     </header>
-    <p class="page-subtitle">Catat jumlah fisik di sini. Biaya pembelian tetap dicatat di Belanja.</p>
+    <p class="page-subtitle">Nota baru kategori Bahan otomatis menambah stok. Masukkan saldo dari nota lama secara manual.</p>
+    <button class="btn secondary" id="record-production">${actions.outgoing} Catat Produksi</button>
     <div class="stock-layout">
       <section class="section card panel">
         <div class="section-header"><h2>Daftar bahan <span class="section-count">${items.length}</span></h2>
@@ -84,7 +115,7 @@ async function renderStock() {
           <article class="list-item">
             <div class="list-row">
               <div><p class="item-title">${escapeHtml(item.name)}</p>
-                <p class="item-meta">Minimum ${stockText(item.minimum, item.unit)}</p></div>
+                <p class="item-meta">${item.minimum ? 'Ingatkan saat tersisa ' + stockText(item.minimum, item.unit) + ' atau kurang' : 'Ingatkan saat habis'}</p></div>
               <div class="stock-number"><strong>${stockText(item.balance, item.unit)}</strong>
                 ${item.balance <= item.minimum ? `<span class="badge danger">${item.balance ? 'Menipis' : 'Habis'}</span>` : ''}</div>
             </div>
@@ -98,24 +129,26 @@ async function renderStock() {
       </section>
       <section class="section card panel">
         <div class="section-header"><h2>Riwayat stok</h2></div>
-        <div class="list">${movements.map(m => `
+        <div class="list" id="stock-history">${movements.map(m => `
           <div class="list-item">
             <div class="list-row"><strong>${escapeHtml(m.name)}</strong>
               <span class="badge ${m.delta > 0 ? 'success' : 'danger'}">${m.delta > 0 ? '+' : ''}${stockText(m.delta, m.unit)}</span></div>
             <p class="item-meta">${timeLabel.format(new Date(m.created_at.replace(' ', 'T') + 'Z'))}${m.note ? ' · ' + escapeHtml(m.note) : ''}</p>
           </div>`).join('') || emptyState('Belum ada bahan masuk atau keluar.')}
         </div>
-        ${movements.length === 50 ? '<small>50 catatan terbaru</small>' : ''}
       </section>
     </div>`;
   setupSearch('stock-search', 'stock-list', '.list-item');
+  paginate(document.getElementById('stock-history'), '.list-item');
+  document.getElementById('record-production').onclick = () => renderRecipes(true).catch(error => showToast(error.message, 'error'));
   document.getElementById('new-material').onclick = () => stockForm('new');
   app.querySelectorAll('[data-stock]').forEach(button => {
     button.onclick = () => stockForm(button.dataset.stock, items.find(item => item.id === Number(button.dataset.id)));
   });
 }
 
-function stockForm(type, item) {
+function stockForm(type, item, cake = false) {
+  if (cake) item = { ...item, unit: 'kotak', balance: item.stock };
   const move = type === 'in' || type === 'out';
   const titles = { new: 'Tambah Bahan', edit: 'Edit Bahan', in: 'Stok Masuk', out: 'Stok Keluar' };
   openModal(titles[type], `
@@ -124,14 +157,16 @@ function stockForm(type, item) {
         <div class="summary-box"><strong>${escapeHtml(item.name)}</strong>
           <p class="item-meta">Tersedia ${stockNumber.format(item.balance)} ${escapeHtml(item.unit)}</p></div>
         <label class="field">Jumlah (${escapeHtml(item.unit)})
-          <input type="number" name="amount" min="0.001" step="0.001" ${type === 'out' ? 'max="' + item.balance + '"' : ''} required>
+          <input type="number" name="amount" min="${cake ? 1 : 0.001}" step="${cake ? 1 : 0.001}" ${type === 'out' ? 'max="' + item.balance + '"' : ''} required>
         </label>
-        <label class="field">Catatan (opsional)<input name="note" maxlength="180" placeholder="${type === 'in' ? 'Contoh: pembelian tepung' : 'Contoh: produksi nastar'}"></label>
+        ${cake ? '' : `<label class="field">Catatan (opsional)<input name="note" maxlength="180" placeholder="${type === 'in' ? 'Contoh: pembelian tepung' : 'Contoh: produksi nastar'}"></label>`}
       ` : `
         <label class="field">Nama bahan<input name="name" value="${escapeHtml(item?.name)}" maxlength="80" required></label>
         <label class="field">Satuan<input name="unit" value="${escapeHtml(item?.unit)}" maxlength="16" placeholder="kg, gram, liter, atau butir" ${item ? 'readonly' : ''} required></label>
         ${item ? '' : '<label class="field">Stok awal<input name="initial" type="number" min="0" step="0.001" value="0" required></label>'}
-        <label class="field">Batas minimum<input name="minimum" type="number" min="0" step="0.001" value="${item?.minimum ?? 0}" required></label>
+        <label class="field">Batas peringatan stok<input name="minimum" type="number" min="0" step="0.001" value="${item?.minimum ?? 0}" required>
+          <span class="item-meta">Isi 0 untuk peringatan saat habis. Isi 1 jika ingin diingatkan saat stok tersisa 1 satuan atau kurang.</span>
+        </label>
       `}
       <button class="btn" type="submit">${actions.save} Simpan</button>
     </form>`);
@@ -142,12 +177,14 @@ function stockForm(type, item) {
     if (button.disabled) return;
     button.disabled = true;
     try {
-      const path = '/api/stock' + (item ? '/' + item.id : '') + (move ? '/movements' : '');
+      const path = cake ? `/api/products/${item.id}/stock` : '/api/stock' + (item ? '/' + item.id : '') + (move ? '/movements' : '');
       const data = Object.fromEntries(new FormData(form));
+      if (cake) data.amount = Number(data.amount);
       await api(path, { method: type === 'edit' ? 'PUT' : 'POST', body: JSON.stringify({ ...data, type }) });
       closeModal();
       showToast('Stok diperbarui');
-      await renderStock();
+      if (cake) await route();
+      else await renderStock();
     } catch (error) { button.disabled = false; showToast(error.message, 'error'); }
   };
 }
@@ -164,13 +201,16 @@ async function renderBackups() {
     ${recovered ? `<p class="summary-box">Database dipulihkan otomatis dari cadangan ${timeLabel.format(recovered.time)}.</p>` : ''}
     <section class="section card panel">
       <div class="section-header"><h2>Riwayat cadangan</h2></div>
+      <div id="backup-list">
       ${copies.map((copy, i) => `
         <div class="list-item backup-row">
           <div><strong>${timeLabel.format(copy.time)}</strong>
             <p class="item-meta">${labels[copy.type]} · ${stockNumber.format(Math.ceil(copy.bytes / 1024))} KB</p></div>
           <button class="btn secondary" data-restore="${i}">Pulihkan</button>
         </div>`).join('') || emptyState('Belum ada cadangan.')}
+      </div>
     </section>`;
+  paginate(document.getElementById('backup-list'), '.backup-row');
   document.getElementById('backup-now').onclick = async event => {
     const button = event.currentTarget;
     button.disabled = true;

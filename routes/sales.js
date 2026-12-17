@@ -26,11 +26,40 @@ function normalizeItems(items) {
     if (!Number.isSafeInteger(qty) || qty <= 0) throw Object.assign(new Error('Jumlah kotak harus lebih dari 0'), { status: 400 });
     if (!Number.isFinite(pricePerBox) || pricePerBox < 0) throw Object.assign(new Error('Harga per kotak tidak valid'), { status: 400 });
     return {
+      product_id: item.product_id,
       product_name: productName,
       qty: Math.round(qty),
       price_per_box: Math.round(pricePerBox)
     };
   });
+}
+
+function applyStock(sale, previous) {
+  if (previous && !previous.tracks_stock) return;
+  const changes = new Map();
+  if (previous?.category === 'PENJUALAN') {
+    for (const item of JSON.parse(previous.items)) {
+      changes.set(item.product_id, (changes.get(item.product_id) || 0) + item.qty);
+    }
+  }
+  for (const item of sale?.items || []) {
+    const product = item.product_id == null
+      ? db.prepare('SELECT * FROM products WHERE name=?').get(item.product_name)
+      : db.prepare('SELECT * FROM products WHERE id=?').get(item.product_id);
+    if (!product) throw Object.assign(new Error('Pilih kue dari daftar produk.'), { status: 400 });
+    item.product_id = product.id;
+    item.product_name = product.name;
+    if (sale.category === 'PENJUALAN') {
+      changes.set(product.id, (changes.get(product.id) || 0) - item.qty);
+    }
+  }
+  for (const [id, delta] of changes) {
+    const product = db.prepare('SELECT * FROM products WHERE id=?').get(id);
+    if (!product || !Number.isSafeInteger(product.stock + delta) || product.stock + delta < 0) {
+      throw Object.assign(new Error(`Stok ${product?.name || 'kue'} tidak mencukupi. Periksa menu Stok Kue.`), { status: 409 });
+    }
+    db.prepare('UPDATE products SET stock=stock+? WHERE id=?').run(delta, id);
+  }
 }
 
 function normalizeSaleDate(value) {
@@ -81,9 +110,10 @@ router.post('/', (req, res, next) => {
   try {
     const sale = validateSale(req.body);
     const createSale = db.transaction(() => {
+      applyStock(sale);
       const info = db.prepare(`
-        INSERT INTO sales (buyer_name, items, total_amount, category, status, notes, paid_at, created_at, due_date)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO sales (buyer_name, items, total_amount, category, status, notes, paid_at, created_at, due_date, tracks_stock)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
       `).run(
         sale.buyer_name,
         JSON.stringify(sale.items),
@@ -101,7 +131,7 @@ router.post('/', (req, res, next) => {
       }
       return info.lastInsertRowid;
     });
-    const saleId = createSale();
+    const saleId = createSale.immediate();
     const created = db.prepare(`${saleSelect} WHERE sales.id = ?`).get(saleId);
     res.status(201).json(serializeSale(created));
   } catch (error) {
@@ -111,17 +141,18 @@ router.post('/', (req, res, next) => {
 
 router.put('/:id', (req, res, next) => {
   try {
-    const existing = db.prepare('SELECT * FROM sales WHERE id = ?').get(req.params.id);
-    if (!existing) throw Object.assign(new Error('Transaksi tidak ditemukan'), { status: 404 });
-
-    const sale = validateSale({ due_date: existing.due_date, ...req.body });
-    const paidAmount = db.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM sale_payments WHERE sale_id = ?')
-      .get(req.params.id).total;
-    if (sale.total_amount < paidAmount) {
-      throw Object.assign(new Error('Total penjualan tidak boleh lebih kecil dari jumlah yang sudah dibayar'), { status: 400 });
-    }
-
     const updateSale = db.transaction(() => {
+      const existing = db.prepare('SELECT * FROM sales WHERE id = ?').get(req.params.id);
+      if (!existing) throw Object.assign(new Error('Transaksi tidak ditemukan'), { status: 404 });
+
+      const sale = validateSale({ due_date: existing.due_date, ...req.body });
+      const paidAmount = db.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM sale_payments WHERE sale_id = ?')
+        .get(req.params.id).total;
+      if (sale.total_amount < paidAmount) {
+        throw Object.assign(new Error('Total penjualan tidak boleh lebih kecil dari jumlah yang sudah dibayar'), { status: 400 });
+      }
+
+      applyStock(sale, existing);
       if (sale.status === 'paid' && paidAmount < sale.total_amount) {
         db.prepare('INSERT INTO sale_payments (sale_id, amount, paid_at) VALUES (?, ?, ?)')
           .run(req.params.id, sale.total_amount - paidAmount, sale.paid_at);
@@ -148,7 +179,7 @@ router.put('/:id', (req, res, next) => {
         req.params.id
       );
     });
-    updateSale();
+    updateSale.immediate();
     res.json(serializeSale(db.prepare(`${saleSelect} WHERE sales.id = ?`).get(req.params.id)));
   } catch (error) {
     next(error);
@@ -186,8 +217,12 @@ router.patch('/:id/pay', (req, res, next) => {
 
 router.delete('/:id', (req, res, next) => {
   try {
-    const info = db.prepare('DELETE FROM sales WHERE id = ?').run(req.params.id);
-    if (info.changes === 0) throw Object.assign(new Error('Transaksi tidak ditemukan'), { status: 404 });
+    db.transaction(() => {
+      const existing = db.prepare('SELECT * FROM sales WHERE id=?').get(req.params.id);
+      if (!existing) throw Object.assign(new Error('Transaksi tidak ditemukan'), { status: 404 });
+      applyStock(null, existing);
+      db.prepare('DELETE FROM sales WHERE id=?').run(existing.id);
+    }).immediate();
     res.json({ ok: true });
   } catch (error) {
     next(error);

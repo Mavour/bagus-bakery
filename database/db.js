@@ -99,11 +99,31 @@ function initDatabase() {
     );
     CREATE INDEX IF NOT EXISTS movements_by_material ON stock_movements(ingredient_id);
 
+    CREATE TABLE IF NOT EXISTS recipes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      ingredients TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1
+    );
+
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
   `);
+
+  // Existing records stay manual, regardless of their transaction date.
+  for (const [table, column, definition] of [
+    ['products', 'stock', 'INTEGER NOT NULL DEFAULT 0 CHECK(stock >= 0)'],
+    ['sales', 'tracks_stock', 'INTEGER NOT NULL DEFAULT 0'],
+    ['expenses', 'tracks_stock', 'INTEGER NOT NULL DEFAULT 0'],
+    ['stock_movements', 'expense_id', 'INTEGER REFERENCES expenses(id) ON DELETE CASCADE']
+  ]) {
+    if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS movement_by_expense ON stock_movements(expense_id)');
 
   const saleColumns = db.prepare('PRAGMA table_info(sales)').all();
   if (!saleColumns.some((column) => column.name === 'due_date')) {

@@ -1,0 +1,77 @@
+* { box-sizing: border-box; }
+@page {
+  size: A4;
+  margin: 13mm 14mm 16mm;
+  @bottom-left { content: "Bagus Bakery"; font: 9pt "Segoe UI", sans-serif; color: #526d65; }
+  @bottom-right { content: "Halaman " counter(page) " / " counter(pages); font: 9pt "Segoe UI", sans-serif; color: #526d65; }
+}
+body {
+  margin: 0;
+  font: 10pt/1.35 "Segoe UI", Arial, sans-serif;
+  color: #19382f;
+  font-variant-numeric: tabular-nums;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+  overflow-wrap: anywhere;
+}
+h1, h2, p { margin: 0; }
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #14634e;
+  margin-bottom: 16px;
+}
+header img { width: 60px; height: 60px; object-fit: contain; }
+.brand { color: #17664e; font-weight: 700; font-size: 11pt; }
+h1 { font-size: 21pt; letter-spacing: -.7px; line-height: 1.2; }
+.meta { margin-left: auto; text-align: right; }
+.meta strong { display: block; font-size: 13pt; }
+small, .note { color: #526960; font-size: 9pt; }
+h2 { font-size: 12pt; margin: 16px 0 7px; break-after: avoid; }
+.metrics, .info, .settlement {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  break-inside: avoid;
+}
+.metric { padding: 12px; border: 1px solid #d6e4dc; border-radius: 12px; }
+.metric:first-child { background: #115644; border-color: #115644; color: white; }
+.metric:nth-child(2) { background: #edf6ef; }
+.metric:last-child { background: #fff5dd; border-color: #f6dfac; }
+.metric .label { font-weight: 600; font-size: 9.5pt; }
+.metric .value { margin-top: 3px; font-size: 15pt; font-weight: 700; letter-spacing: -.4px; }
+.counts { display: flex; gap: 20px; padding: 9px 2px 0; color: #496358; font-size: 9.5pt; }
+.counts strong { color: #183f33; }
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+thead { display: table-header-group; break-after: avoid; }
+tr, .profit-box, .counts, header { break-inside: avoid; }
+th, td { padding: 6px 9px; text-align: right; vertical-align: middle; }
+th { background: #e3f0e9; color: #124e3c; font-size: 9pt; font-weight: 700; }
+td { border-bottom: 1px solid #dae6df; }
+tbody tr:nth-child(even) { background: #f7faf8; }
+th:first-child, td:first-child, .sales :is(th,td):nth-child(2), .items :is(th,td):nth-child(2) { text-align: left; }
+.sales :is(th,td):nth-child(3) { text-align: center; }
+td.amount, .sales td:nth-child(4), .items .amount, .sales td:first-child { white-space: nowrap; }
+.status { font-size: 8.5pt; font-weight: 700; border-radius: 12px; padding: 2px 8px; display: inline-block; }
+.paid { color: #105a41; background: #def1e6; }
+.partial { color: #80480b; background: #ffedc6; }
+.unpaid { color: #a2352e; background: #fce8e4; }
+.profit-box { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #eff6f1; border-left: 4px solid #16644d; }
+.profit-box span { display: block; font-size: 9pt; color: #456357; }
+.profit-box strong { display: block; font-size: 11.5pt; margin-top: 2px; }
+.note { margin-top: 6px; }
+.info, .settlement { grid-template-columns: 1fr 1fr; gap: 24px; margin: 24px 0; }
+.info h2, .settlement h2 { margin: 0 0 6px; font-size: 10pt; color: #506a60; }
+.customer { font-size: 16pt; font-weight: 700; }
+.line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 0; }
+.line strong { text-align: right; }
+.items th { background: #115644; color: white; }
+.items :is(th,td) { padding: 11px 8px; }
+.items .index { width: 7%; }
+.items .qty { width: 11%; }
+.items .amount { width: 23%; }
+.total-box { padding: 12px 16px; border-radius: 12px; background: #eff6f1; }
+.total-box .line:last-child { border-top: 1px solid #bfd7ca; margin-top: 6px; padding-top: 10px; font-size: 12pt; font-weight: 700; color: #105641; }
+.thanks { padding-top: 15px; border-top: 1px solid #d6e4dc; font-weight: 600; color: #14634e; }

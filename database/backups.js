@@ -125,8 +125,16 @@ function restore(db, name, time) {
   db.prepare('ATTACH DATABASE ? AS snapshot').run(file);
   try {
     db.transaction(() => {
-      for (const table of [...tables].reverse()) db.exec('DELETE FROM main.' + table);
-      for (const table of tables) db.exec('INSERT INTO main.' + table + ' SELECT * FROM snapshot.' + table);
+      const restoreTables = [...tables, 'recipes'];
+      for (const table of [...restoreTables].reverse()) db.exec('DELETE FROM main.' + table);
+      for (const table of restoreTables) {
+        // Older backups lack recipes and the stock tracking columns.
+        const source = db.pragma(`snapshot.table_info(${table})`).map(c => c.name);
+        if (!source.length && table === 'recipes') continue;
+        const columns = db.pragma(`main.table_info(${table})`).map(c => c.name)
+          .filter(name => source.includes(name)).join(',');
+        db.exec(`INSERT INTO main.${table} (${columns}) SELECT ${columns} FROM snapshot.${table}`);
+      }
       db.exec('DELETE FROM main.sqlite_sequence; INSERT INTO main.sqlite_sequence SELECT * FROM snapshot.sqlite_sequence');
       if (db.pragma('main.foreign_key_check').length) throw new Error('Relasi data tidak valid.');
     }).immediate();

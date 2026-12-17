@@ -1145,6 +1145,13 @@ summary { cursor: pointer; }
 .dashboard-panels .panel { margin: 0; padding: 22px; border-radius: 20px; }
 .dashboard-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dashboard-panels .panel:has(.profit-trend) { align-self: stretch; }
+.stock-reminders .section-header { margin-bottom: 8px; }
+.stock-reminders a { font-weight: 700; font-size: 14px; color: var(--color-primary); }
+.stock-reminders .list { gap: 0; }
+.reminder-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; overflow-wrap: anywhere; }
+.reminder-row + .reminder-row { border-top: 1px solid var(--color-border); }
+.reminder-row .badge { flex-shrink: 0; }
+.reminder-row .low-stock { color: #864813; background: #fff0d0; }
 @media (min-width: 960px) and (max-width: 1120px) {
   .overview { grid-template-columns: minmax(0, 1fr) minmax(295px, .85fr); }
   .daily-sales { padding: 22px; }
@@ -1517,4 +1524,108 @@ summary { cursor: pointer; }
   .bottom-nav > * { font-size: 9px; }
   .backup-row { grid-template-columns: 1fr; }
   .revenue-row { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 5px; font-size: 12px; }
+}
+
+.catalog { margin-top: 24px; container-type: inline-size; }
+.catalog .search-box { width: min(100%, 320px); margin: 0; }
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.catalog-grid .empty-state { grid-column: 1 / -1; }
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: white;
+  box-shadow: var(--shadow);
+}
+.catalog-card .item-title { font-size: 17px; overflow-wrap: anywhere; }
+.catalog-card .badge { flex-shrink: 0; }
+.catalog-card .button-row {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.catalog-card .btn { flex: 1; padding-inline: 4px; gap: 4px; }
+.recipe-note {
+  background: linear-gradient(225deg, #f2dfb1 0 18px, #fffdf6 19px);
+  border-color: #e7dfc9;
+  border-top-right-radius: 4px;
+}
+.recipe-note .button-row { border-color: #e7dfc9; }
+.note-heading { display: flex; gap: 12px; align-items: center; padding-right: 10px; }
+.note-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #faedc9;
+  color: #875917;
+}
+.note-icon .button-icon { width: 23px; height: 23px; }
+@container (max-width: 875px) {
+  .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 570px) {
+  .catalog-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .catalog-card { padding: 14px; gap: 12px; }
+  .catalog .search-box { width: 100%; }
+}
+@container (max-width: 290px) {
+  .recipe-note .btn svg { display: none; }
+}
+
+.measurements {
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: white;
+}
+.measurements table { min-width: 0; table-layout: fixed; font-size: 14px; }
+.measurements :is(th, td) { padding: 10px 14px; vertical-align: middle; }
+.measurements th { color: var(--color-primary); background: #edf5ef; font-size: 13px; }
+.measurements :is(th, td):first-child { width: 40%; font-weight: 700; }
+.measurements :is(th, td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+#usage td:last-child { color: var(--color-text-muted); }
+#usage .shortage, #usage td.shortage { color: #b33026; font-weight: 700; }
+#production-fields > .item-meta { margin-top: -6px; }
+#modal-title { overflow-wrap: anywhere; }
+.list-pages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 14px;
+  margin-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+.list-pages span { margin-right: auto; color: var(--color-text-muted); font-size: 13px; }
+.list-pages .btn, .list-pages select {
+  min-height: 40px;
+  width: auto;
+  padding: 6px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font-size: 14px;
+  background: white;
+  color: var(--color-primary);
+}
+.list-pages .btn { width: 40px; }
+.list:has(+ .list-pages), .catalog-grid, .table-wrap:has(+ .list-pages), #backup-list { scroll-margin-top: 80px; }
+@media (max-width: 480px) {
+  .list-pages .btn, .list-pages select { min-height: 44px; }
+  .list-pages span { font-size: 12px; }
+}
+@media (max-width: 480px) {
+  .measurements :is(th, td) { padding: 10px 7px; font-size: 13px; }
 }

@@ -26,6 +26,18 @@ router.post('/', (req, res, next) => {
   }
 });
 
+router.post('/:id/stock', (req, res) => {
+  const { type, amount } = req.body;
+  if (!['in', 'out'].includes(type) || !Number.isSafeInteger(amount) || amount <= 0) {
+    return res.status(400).json({ error: 'Masukkan jumlah kotak bulat lebih dari nol.' });
+  }
+  const delta = type === 'in' ? amount : -amount;
+  const result = db.prepare('UPDATE products SET stock=stock+? WHERE id=? AND stock+? BETWEEN 0 AND ?')
+    .run(delta, req.params.id, delta, Number.MAX_SAFE_INTEGER);
+  if (!result.changes) return res.status(409).json({ error: 'Periksa produk dan jumlah stok yang tersedia.' });
+  res.json({ ok: true });
+});
+
 router.put('/:id', (req, res, next) => {
   try {
     const product = validateProduct(req.body);
@@ -39,6 +51,14 @@ router.put('/:id', (req, res, next) => {
 
 router.delete('/:id', (req, res, next) => {
   try {
+    if (db.prepare(`
+      SELECT 1 FROM products WHERE id=? AND (stock > 0 OR EXISTS (
+        SELECT 1 FROM sales, json_each(sales.items) item
+        WHERE sales.tracks_stock=1 AND json_extract(item.value, '$.product_id')=products.id
+      ))
+    `).get(req.params.id)) {
+      return res.status(409).json({ error: 'Produk masih memiliki stok atau dipakai dalam transaksi.' });
+    }
     const info = db.prepare('DELETE FROM products WHERE id = ?').run(req.params.id);
     if (info.changes === 0) throw Object.assign(new Error('Produk tidak ditemukan'), { status: 404 });
     res.json({ ok: true });
