@@ -12,7 +12,7 @@ function validateProduct(body) {
 }
 
 router.get('/', (_req, res) => {
-  const products = db.prepare('SELECT * FROM products ORDER BY name COLLATE NOCASE').all();
+  const products = db.prepare('SELECT * FROM products ORDER BY (stock > 0) DESC, name COLLATE NOCASE').all();
   res.json(products);
 });
 

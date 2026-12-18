@@ -564,7 +564,7 @@ function searchControl(id, placeholder, value = '') {
 }
 
 function paginate(container, selector) {
-  const size = 5;
+  const size = container.classList.contains('catalog-grid') ? 6 : 5;
   const rows = Array.from(container.querySelectorAll(selector));
   if (rows.length <= size) return () => {};
   const pager = document.createElement('nav');

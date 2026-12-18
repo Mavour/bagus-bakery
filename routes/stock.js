@@ -29,7 +29,7 @@ router.get('/', (req, res) => {
     SELECT i.id, i.name, i.unit, i.minimum / 1000.0 AS minimum,
       COALESCE(SUM(m.delta),0) / 1000.0 AS balance
     FROM ingredients i LEFT JOIN stock_movements m ON i.id = m.ingredient_id
-    GROUP BY i.id ORDER BY balance <= i.minimum / 1000.0 DESC, i.name COLLATE NOCASE
+    GROUP BY i.id ORDER BY (balance > 0) DESC, i.name COLLATE NOCASE
   `).all();
   const movements = db.prepare(`
     SELECT i.name, i.unit, m.delta / 1000.0 AS delta, m.note, m.created_at
